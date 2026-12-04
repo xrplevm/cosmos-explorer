@@ -21,6 +21,9 @@
       "dependsOn": ["@cosmos-explorer/callisto-app#lint"]
     },
     "typecheck": {},
+    "@cosmos-explorer/callisto-app#typecheck": {
+      "cache": false
+    },
     "test": {},
     "clean": {
       "cache": false
