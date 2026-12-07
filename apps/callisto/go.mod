@@ -41,9 +41,11 @@ require (
 	// Juno (local monorepo package: packages/juno)
 	github.com/xrplevm/cosmos-explorer/packages/juno v0.0.0-00010101000000-000000000000
 
-	// XRPL EVM: node v11.5.0 (commit 30ca8911). The v11 tags still declare the
-	// module as node/v10, so Go can only resolve them as a v10 pseudo-version.
-	github.com/xrplevm/node/v10 v10.0.4-0.20261124121339-30ca891100df
+	// XRPL EVM: node v12 from main (commit ead749bd), before any v12 tag, for
+	// x/fastupgrade. Move to the v12.0.0 tag once it exists. The node pins the
+	// private priv-cosmos-sdk v0.53.8-xrplevm.2; the replace below still uses
+	// the public v0.53.8-xrplevm.1 (see the pull request).
+	github.com/xrplevm/node/v12 v12.0.0-20261207100123-ead749bd6700
 
 	// Networking
 	google.golang.org/grpc v1.83.2
