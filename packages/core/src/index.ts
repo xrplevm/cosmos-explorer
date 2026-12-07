@@ -41,8 +41,18 @@ export {
   type ProposalDeposit,
   type ProposalEligibleVoter,
   type GovParams,
+  type ProposalFilter,
   type IProposalService,
 } from './proposal';
+export {
+  type FastUpgradeParams,
+  type FastUpgradeTimer,
+  type ScheduledUpgradePlan,
+  type IFastUpgradeService,
+  getSingleUpgradePlan,
+  isFastUpgradeEligible,
+  isFastUpgradePlanName,
+} from './fast-upgrade';
 export {
   type AccountBalance,
   type AccountDelegation,

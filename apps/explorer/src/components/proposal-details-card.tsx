@@ -7,8 +7,10 @@ import {
 import { CopyButton } from "@cosmos-explorer/ui/copy-button";
 import { Separator } from "@cosmos-explorer/ui/separator";
 import { StatusBadge } from "@/components/status-badge";
+import { VerifiedProposerBadge } from "@/components/proposal-badges";
 import Link from "next/link";
 import type { ProposalDetail, ProposalStatus } from "@cosmos-explorer/core";
+import type { VerifiedProposer } from "@/lib/governance";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -38,7 +40,13 @@ function toStatusLabel(status: ProposalStatus): string {
   }
 }
 
-export function ProposalDetailsCard({ proposal }: { proposal: ProposalDetail }) {
+export function ProposalDetailsCard({
+  proposal,
+  verifiedProposer,
+}: {
+  proposal: ProposalDetail;
+  verifiedProposer: VerifiedProposer | null;
+}) {
   return (
     <Card>
       <CardHeader>
@@ -56,6 +64,11 @@ export function ProposalDetailsCard({ proposal }: { proposal: ProposalDetail }) 
         <Row label="Type">{proposal.type}</Row>
         <Separator />
         <Row label="Proposer">
+          {verifiedProposer != null && (
+            <div className="mb-1">
+              <VerifiedProposerBadge proposer={verifiedProposer} />
+            </div>
+          )}
           {proposal.proposer.length > 0 ? (
             <div className="flex min-w-0 flex-nowrap items-center gap-2">
               <Link

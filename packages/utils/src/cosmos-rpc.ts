@@ -48,6 +48,32 @@ export interface CosmosStakingParams {
   };
 }
 
+export interface CosmosUpgradePlan {
+  name: string;
+  height: string;
+  info: string;
+}
+
+export interface CosmosCurrentPlanResponse {
+  plan: CosmosUpgradePlan | null;
+}
+
+/** `x/fastupgrade` params (XRPL EVM node v12+). JSON omits false booleans. */
+export interface XrplEvmFastUpgradeParamsResponse {
+  params: {
+    enabled?: boolean;
+    timelock_blocks?: string;
+    postpone_blocks?: string;
+    proposers?: string[];
+    poll_interval_blocks?: string;
+    allow_prereleases?: boolean;
+  };
+}
+
+export interface XrplEvmFastUpgradeTimerResponse {
+  timer?: { proposal_id: string; upgrade_height: string } | null;
+}
+
 // ─── CosmosRpcClient ─────────────────────────────────────────────────────────
 
 export class CosmosRpcClient {
@@ -101,6 +127,22 @@ export class CosmosRpcClient {
     } while (nextKey);
 
     return { votes: all, total: total || all.length };
+  }
+
+  // ── Upgrade module ───────────────────────────────────────────────────────
+
+  async getCurrentUpgradePlan(): Promise<CosmosCurrentPlanResponse> {
+    return this.client.get<CosmosCurrentPlanResponse>('/cosmos/upgrade/v1beta1/current_plan');
+  }
+
+  // ── XRPL EVM fastupgrade module (node v12+) ──────────────────────────────
+
+  async getFastUpgradeParams(): Promise<XrplEvmFastUpgradeParamsResponse> {
+    return this.client.get<XrplEvmFastUpgradeParamsResponse>('/xrplevm/fastupgrade/params');
+  }
+
+  async getFastUpgradeTimer(): Promise<XrplEvmFastUpgradeTimerResponse> {
+    return this.client.get<XrplEvmFastUpgradeTimerResponse>('/xrplevm/fastupgrade/timer');
   }
 
   // ── Staking module ───────────────────────────────────────────────────────

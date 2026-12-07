@@ -17,6 +17,9 @@ import {
 import { IconInfoCircle } from "@tabler/icons-react";
 import { formatNumber, formatPercent } from "@/lib/formatters";
 import { VotingCountdown } from "@/components/voting-countdown";
+import { UpgradeCountdown } from "@/components/upgrade-countdown";
+import { ImmediateBadge } from "@/components/proposal-badges";
+import type { UpgradeSchedule } from "@/lib/governance";
 import type { ProposalTally, ProposalStatus } from "@cosmos-explorer/core";
 import type { VotingMetrics } from "@/lib/proposal-voting";
 
@@ -48,6 +51,9 @@ interface ProposalVotingCardProps {
   status: ProposalStatus;
   votingStartTime: string | null;
   votingEndTime: string | null;
+  /** Timelock blocks when the proposal can take the fast-upgrade path. */
+  fastUpgradeTimelockBlocks: number | null;
+  upgradeSchedule: UpgradeSchedule | null;
 }
 
 export function ProposalVotingCard({
@@ -56,6 +62,8 @@ export function ProposalVotingCard({
   status,
   votingStartTime,
   votingEndTime,
+  fastUpgradeTimelockBlocks,
+  upgradeSchedule,
 }: ProposalVotingCardProps) {
   const {
     yes,
@@ -86,10 +94,20 @@ export function ProposalVotingCard({
               Expedited
             </span>
           )}
-          {status === "voting" && votingEndTime && (
+          {fastUpgradeTimelockBlocks != null && (
+            <ImmediateBadge timelockBlocks={fastUpgradeTimelockBlocks} />
+          )}
+          {upgradeSchedule != null ? (
             <div className="ml-auto">
-              <VotingCountdown endTime={votingEndTime} startTime={votingStartTime} />
+              <UpgradeCountdown schedule={upgradeSchedule} />
             </div>
+          ) : (
+            status === "voting" &&
+            votingEndTime && (
+              <div className="ml-auto">
+                <VotingCountdown endTime={votingEndTime} startTime={votingStartTime} />
+              </div>
+            )
           )}
         </CardHeader>
         <CardContent className="space-y-5">

@@ -4,6 +4,15 @@ import { VotingCountdown } from "@/components/voting-countdown";
 import { ProgressBar } from "@cosmos-explorer/ui/progress-bar";
 import { computeVotingMetrics } from "@/lib/proposal-voting";
 import type { VotingMetrics } from "@/lib/proposal-voting";
+import {
+  getUpgradeSchedule,
+  getVerifiedProposers,
+  loadFastUpgradeParams,
+} from "@/lib/governance";
+import type { UpgradeSchedule } from "@/lib/governance";
+import { ImmediateBadge } from "@/components/proposal-badges";
+import { UpgradeCountdown } from "@/components/upgrade-countdown";
+import { isFastUpgradeEligible } from "@cosmos-explorer/core";
 import type { ProposalDetail } from "@cosmos-explorer/core";
 
 function isProposalExpired(endTime: string | null): boolean {
@@ -16,9 +25,13 @@ function isProposalExpired(endTime: string | null): boolean {
 function ProposalStrip({
   proposal,
   metrics,
+  fastUpgradeTimelockBlocks,
+  upgradeSchedule,
 }: {
   proposal: ProposalDetail;
   metrics: VotingMetrics;
+  fastUpgradeTimelockBlocks: number | null;
+  upgradeSchedule: UpgradeSchedule | null;
 }) {
   return (
     <Link
@@ -38,9 +51,16 @@ function ProposalStrip({
           >
             {metrics.isExpedited ? "Expedited" : "Regular"}
           </span>
+          {fastUpgradeTimelockBlocks != null && (
+            <ImmediateBadge timelockBlocks={fastUpgradeTimelockBlocks} size="sm" />
+          )}
         </div>
         <p className="truncate text-sm font-semibold leading-snug">{proposal.title}</p>
-        {proposal.votingEndTime && (
+        {upgradeSchedule != null ? (
+          <div className="mt-1">
+            <UpgradeCountdown schedule={upgradeSchedule} />
+          </div>
+        ) : proposal.votingEndTime && (
           <div className="mt-1">
             <VotingCountdown
               endTime={proposal.votingEndTime}
@@ -137,9 +157,18 @@ export function ActiveProposalsWidgetSkeleton() {
 export async function ActiveProposalsWidget() {
   const { proposalService } = getServices();
 
-  const [allProposals, govParams] = await Promise.all([
-    proposalService.getActiveProposals(5),
+  // Only verified proposers' proposals reach the home page, so nobody votes
+  // blind on one that the team did not submit.
+  const verifiedProposers = getVerifiedProposers();
+  const [allProposals, govParams, fastUpgradeParams] = await Promise.all([
+    proposalService.getActiveProposals(
+      5,
+      verifiedProposers.length > 0
+        ? { proposers: verifiedProposers.map((p) => p.address) }
+        : undefined,
+    ),
     getCachedGovParams(),
+    loadFastUpgradeParams(),
   ]);
 
   // Filter out proposals whose voting period has already ended (stale DB status)
@@ -157,6 +186,11 @@ export async function ActiveProposalsWidget() {
     featured.votingStartTime,
     featured.votingEndTime,
   );
+  const upgradeSchedule = await getUpgradeSchedule(featured);
+  const fastUpgradeTimelockBlocks =
+    fastUpgradeParams != null && isFastUpgradeEligible(featured, fastUpgradeParams)
+      ? fastUpgradeParams.timelockBlocks
+      : null;
 
   return (
     <div className="rounded-xl border border-border bg-card p-4">
@@ -175,7 +209,12 @@ export async function ActiveProposalsWidget() {
         </Link>
       </div>
 
-      <ProposalStrip proposal={featured} metrics={metrics} />
+      <ProposalStrip
+        proposal={featured}
+        metrics={metrics}
+        fastUpgradeTimelockBlocks={fastUpgradeTimelockBlocks}
+        upgradeSchedule={upgradeSchedule}
+      />
     </div>
   );
 }

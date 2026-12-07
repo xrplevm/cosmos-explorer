@@ -19,7 +19,8 @@
       "graphqlHttp": "https://governance.devnet.xrplevm.org/v1/graphql",
       "graphqlWs": "wss://governance.devnet.xrplevm.org/v1/graphql",
       "evmExplorer": "https://explorer.devnet.xrplevm.org",
-      "cosmosRpc": "https://cosmos-rpc.devnet.xrplevm.org"
+      "cosmosRpc": "https://cosmos-rpc.devnet.xrplevm.org",
+      "cosmosRest": "https://cosmos-api.devnet.xrplevm.org"
     }
   },
   "price": {
@@ -38,6 +39,14 @@
     "discord": "https://discord.gg/xrplevm",
     "website": "https://www.xrplevm.org",
     "issues": "https://github.com/xrplevm/cosmos-explorer/issues"
+  },
+  "governance": {
+    "verifiedProposers": [
+      {
+        "address": "ethm1z4f0lx5t3mwxq9799nlefpz7v0s0t0eed7w3w8",
+        "name": "Peersyst"
+      }
+    ]
   },
   "features": {
     "proposals": true,

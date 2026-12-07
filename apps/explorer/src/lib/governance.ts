@@ -1,0 +1,92 @@
+import { getSingleUpgradePlan } from "@cosmos-explorer/core";
+import type { FastUpgradeParams, ProposalSummary } from "@cosmos-explorer/core";
+import type { ChainConfig } from "@cosmos-explorer/config";
+import { getChainConfig } from "./config";
+import { getCachedFastUpgradeParams, getServices } from "./services";
+
+export type VerifiedProposer = NonNullable<ChainConfig["governance"]>["verifiedProposers"][number];
+
+/** The accounts this network's config vouches for as proposal submitters. */
+export function getVerifiedProposers(): VerifiedProposer[] {
+  return getChainConfig().governance?.verifiedProposers ?? [];
+}
+
+/**
+ * The fast-upgrade params, or `null` when they cannot be read. The tags and
+ * countdowns they drive are extras, so a failure is logged and the page still
+ * renders without them.
+ */
+export async function loadFastUpgradeParams(): Promise<FastUpgradeParams | null> {
+  try {
+    return await getCachedFastUpgradeParams();
+  } catch (error) {
+    // eslint-disable-next-line no-console -- server log: the page renders without this data
+    console.error("Failed to load fastupgrade params", error);
+    return null;
+  }
+}
+
+export interface UpgradeSchedule {
+  /**
+   * `timelock`: the fast path's timer is running; votes can still change
+   * until the block before `upgradeHeight`.
+   * `scheduled`: the proposal passed and x/upgrade will halt the chain at
+   * `upgradeHeight`.
+   */
+  phase: "timelock" | "scheduled";
+  upgradeHeight: number;
+  latestHeight: number | null;
+  /** Estimated from the average block time; `null` when it is unknown. */
+  estimatedAt: string | null;
+}
+
+/**
+ * When the upgrade a proposal carries is going to run, if it is pending.
+ * Returns `null` for any other proposal, and when the chain cannot be read
+ * (the failure is logged).
+ */
+export async function getUpgradeSchedule(
+  proposal: Pick<ProposalSummary, "id" | "status" | "content">,
+): Promise<UpgradeSchedule | null> {
+  const plan = getSingleUpgradePlan(proposal.content);
+  if (plan == null) return null;
+  if (proposal.status !== "voting" && proposal.status !== "passed") return null;
+
+  const { fastUpgradeService, chainStatsService } = getServices();
+  try {
+    let upgradeHeight: number | null = null;
+    let phase: UpgradeSchedule["phase"] = "scheduled";
+
+    if (proposal.status === "voting") {
+      const timer = await fastUpgradeService.getTimer();
+      if (timer?.proposalId === proposal.id) {
+        upgradeHeight = timer.upgradeHeight;
+        phase = "timelock";
+      }
+    } else {
+      // The fast path rewrites the plan height, so trust x/upgrade's plan
+      // over the height in the proposal message.
+      const current = await fastUpgradeService.getCurrentPlan();
+      if (current?.name === plan.name) upgradeHeight = current.height;
+    }
+    if (upgradeHeight == null) return null;
+
+    const stats = await chainStatsService.getChainStats({ priceDenom: "" });
+    const latest = stats.latestBlock;
+    if (latest != null && latest.height >= upgradeHeight) return null;
+
+    const estimatedAt =
+      latest != null && stats.averageBlockTime != null && latest.timestamp
+        ? new Date(
+            new Date(latest.timestamp).getTime() +
+              (upgradeHeight - latest.height) * stats.averageBlockTime * 1000,
+          ).toISOString()
+        : null;
+
+    return { phase, upgradeHeight, latestHeight: latest?.height ?? null, estimatedAt };
+  } catch (error) {
+    // eslint-disable-next-line no-console -- server log: the page renders without this data
+    console.error(`Failed to load the upgrade schedule of proposal ${proposal.id}`, error);
+    return null;
+  }
+}

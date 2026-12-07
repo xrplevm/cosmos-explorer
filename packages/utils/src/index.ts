@@ -32,4 +32,8 @@ export {
   type CosmosGovVotesResponse,
   type CosmosStakingPool,
   type CosmosStakingParams,
+  type CosmosUpgradePlan,
+  type CosmosCurrentPlanResponse,
+  type XrplEvmFastUpgradeParamsResponse,
+  type XrplEvmFastUpgradeTimerResponse,
 } from './cosmos-rpc';

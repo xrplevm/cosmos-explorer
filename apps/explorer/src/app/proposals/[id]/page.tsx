@@ -15,6 +15,17 @@ import { ProposalTimeline } from "@/components/proposal-timeline";
 import { ProposalVotingCard } from "@/components/proposal-voting-card";
 import { ProposalDetailsCard } from "@/components/proposal-details-card";
 import { computeVotingMetrics } from "@/lib/proposal-voting";
+import {
+  getUpgradeSchedule,
+  getVerifiedProposers,
+  loadFastUpgradeParams,
+} from "@/lib/governance";
+import {
+  findVerifiedProposer,
+  UnverifiedProposerNotice,
+  VerifiedProposerBadge,
+} from "@/components/proposal-badges";
+import { isFastUpgradeEligible } from "@cosmos-explorer/core";
 import type { ProposalStatus } from "@cosmos-explorer/core";
 
 function toStatusLabel(status: ProposalStatus): string {
@@ -60,14 +71,23 @@ export default async function ProposalDetailPage({
   const { id } = await params;
 
   const { proposalService } = getServices();
-  const [proposal, govParams] = await Promise.all([
+  const [proposal, govParams, fastUpgradeParams] = await Promise.all([
     proposalService.getProposalById(Number(id)),
     getCachedGovParams(),
+    loadFastUpgradeParams(),
   ]);
 
   if (proposal == null) {
     notFound();
   }
+
+  const upgradeSchedule = await getUpgradeSchedule(proposal);
+  const verifiedProposers = getVerifiedProposers();
+  const verifiedProposer = findVerifiedProposer(proposal.proposer, verifiedProposers);
+  const fastUpgradeTimelockBlocks =
+    fastUpgradeParams != null && isFastUpgradeEligible(proposal, fastUpgradeParams)
+      ? fastUpgradeParams.timelockBlocks
+      : null;
 
   const metrics = computeVotingMetrics(
     proposal.tally,
@@ -101,6 +121,7 @@ export default async function ProposalDetailPage({
               #{proposal.id}
             </span>
             <StatusBadge status={toStatusLabel(proposal.status)} />
+            {verifiedProposer != null && <VerifiedProposerBadge proposer={verifiedProposer} />}
           </div>
           <h1 className="mt-2 text-lg font-bold tracking-tight sm:text-2xl">
             {proposal.title}
@@ -108,6 +129,12 @@ export default async function ProposalDetailPage({
           <p className="mt-1 text-sm text-muted-foreground">{proposal.type}</p>
         </div>
       </div>
+
+      {verifiedProposers.length > 0 &&
+        verifiedProposer == null &&
+        (proposal.status === "deposit" || proposal.status === "voting") && (
+          <UnverifiedProposerNotice />
+        )}
 
       {/* 1. Voting + Timeline */}
       <div className="grid gap-6 lg:grid-cols-10">
@@ -118,6 +145,8 @@ export default async function ProposalDetailPage({
             status={proposal.status}
             votingStartTime={proposal.votingStartTime}
             votingEndTime={proposal.votingEndTime}
+            fastUpgradeTimelockBlocks={fastUpgradeTimelockBlocks}
+            upgradeSchedule={upgradeSchedule}
           />
         </div>
         <div className="lg:col-span-3">
@@ -133,7 +162,7 @@ export default async function ProposalDetailPage({
       </div>
 
       {/* 2. Details */}
-      <ProposalDetailsCard proposal={proposal} />
+      <ProposalDetailsCard proposal={proposal} verifiedProposer={verifiedProposer} />
 
       {/* 3. Votes */}
       <ProposalVotesErrorBoundary>
