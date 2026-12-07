@@ -48,10 +48,13 @@ export {
   type FastUpgradeParams,
   type FastUpgradeTimer,
   type ScheduledUpgradePlan,
+  type FastUpgradeVersion,
   type IFastUpgradeService,
   getSingleUpgradePlan,
   isFastUpgradeEligible,
+  isFastUpgradeOf,
   isFastUpgradePlanName,
+  parseFastUpgradeVersion,
 } from './fast-upgrade';
 export {
   type AccountBalance,

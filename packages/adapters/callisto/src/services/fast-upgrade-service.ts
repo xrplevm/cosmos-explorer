@@ -22,13 +22,18 @@ export class CallistoFastUpgradeService implements IFastUpgradeService {
   async getParams(): Promise<FastUpgradeParams | null> {
     if (!this.cosmosRpc) return null;
     try {
-      const { params } = await this.cosmosRpc.getFastUpgradeParams();
+      const [{ params }, nodeInfo] = await Promise.all([
+        this.cosmosRpc.getFastUpgradeParams(),
+        this.cosmosRpc.getNodeInfo(),
+      ]);
+      const version = nodeInfo.application_version?.version;
       return {
         enabled: params.enabled === true,
         timelockBlocks: toInt(params.timelock_blocks) ?? 0,
         postponeBlocks: toInt(params.postpone_blocks) ?? 0,
         proposers: (params.proposers ?? []).map((address) => address.toLowerCase()),
         allowPrereleases: params.allow_prereleases === true,
+        baseVersion: version ? `v${version.replace(/^v/, '')}` : null,
       };
     } catch (error) {
       // Networks before node v12 do not serve the module's routes.

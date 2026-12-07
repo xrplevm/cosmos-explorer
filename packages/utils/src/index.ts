@@ -34,6 +34,7 @@ export {
   type CosmosStakingParams,
   type CosmosUpgradePlan,
   type CosmosCurrentPlanResponse,
+  type CosmosNodeInfoResponse,
   type XrplEvmFastUpgradeParamsResponse,
   type XrplEvmFastUpgradeTimerResponse,
 } from './cosmos-rpc';

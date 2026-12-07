@@ -30,6 +30,14 @@ export interface CosmosGovVotesResponse {
   };
 }
 
+export interface CosmosNodeInfoResponse {
+  application_version?: {
+    name?: string;
+    /** The binary's version, without a leading `v` (e.g. `11.5.0`). */
+    version?: string;
+  };
+}
+
 export interface CosmosStakingPool {
   pool: {
     bonded_tokens: string;
@@ -133,6 +141,12 @@ export class CosmosRpcClient {
 
   async getCurrentUpgradePlan(): Promise<CosmosCurrentPlanResponse> {
     return this.client.get<CosmosCurrentPlanResponse>('/cosmos/upgrade/v1beta1/current_plan');
+  }
+
+  // ── Node info ──────────────────────────────────────────────────────────
+
+  async getNodeInfo(): Promise<CosmosNodeInfoResponse> {
+    return this.client.get<CosmosNodeInfoResponse>('/cosmos/base/tendermint/v1beta1/node_info');
   }
 
   // ── XRPL EVM fastupgrade module (node v12+) ──────────────────────────────

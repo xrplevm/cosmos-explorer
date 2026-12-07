@@ -13,6 +13,13 @@ export interface FastUpgradeParams {
   /** Accounts whose proposals can use the fast path. */
   proposers: string[];
   allowPrereleases: boolean;
+  /**
+   * The version an eligible plan must upgrade: same major, later version. The
+   * chain compares with its last completed upgrade, which no REST route
+   * serves, so this is the version the node reports it runs (`v` + its
+   * `application_version`). `null` when it cannot be read or parsed.
+   */
+  baseVersion: string | null;
 }
 
 /** The running timelock of a fast-tracked proposal. At most one exists. */
@@ -42,14 +49,70 @@ const ZERO_TIME = '0001-01-01T00:00:00Z';
 
 const NUM = '(0|[1-9]\\d*)';
 const PRERELEASE_ID = '(?:0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*)';
-const RELEASE_RE = new RegExp(`^v${NUM}\\.${NUM}\\.${NUM}$`);
-const PRERELEASE_RE = new RegExp(
-  `^v${NUM}\\.${NUM}\\.${NUM}-${PRERELEASE_ID}(?:\\.${PRERELEASE_ID})*$`,
+const VERSION_RE = new RegExp(
+  `^v${NUM}\\.${NUM}\\.${NUM}(?:-(${PRERELEASE_ID}(?:\\.${PRERELEASE_ID})*))?$`,
 );
 
-/** Mirrors `ParseVersion` in x/fastupgrade: strict vMAJOR.MINOR.PATCH. */
+export interface FastUpgradeVersion {
+  major: number;
+  minor: number;
+  patch: number;
+  /** The text after the first `-`, empty for a final release. */
+  prerelease: string;
+}
+
+/**
+ * Mirrors `ParseVersion` in x/fastupgrade: strict vMAJOR.MINOR.PATCH, plus a
+ * `-<prerelease>` tag only when `allowPrereleases` is set.
+ */
+export function parseFastUpgradeVersion(
+  name: string,
+  allowPrereleases: boolean,
+): FastUpgradeVersion | null {
+  const match = VERSION_RE.exec(name);
+  if (match == null) return null;
+  // An optional group that did not match is undefined at runtime.
+  const prerelease = (match[4] as string | undefined) ?? '';
+  if (prerelease !== '' && !allowPrereleases) return null;
+  const [major, minor, patch] = [match[1], match[2], match[3]].map(Number);
+  if (![major, minor, patch].every(Number.isSafeInteger)) return null;
+  return { major, minor, patch, prerelease };
+}
+
 export function isFastUpgradePlanName(name: string, allowPrereleases: boolean): boolean {
-  return RELEASE_RE.test(name) || (allowPrereleases && PRERELEASE_RE.test(name));
+  return parseFastUpgradeVersion(name, allowPrereleases) != null;
+}
+
+function compareIdentifier(a: string, b: string): number {
+  const aNum = /^\d+$/.test(a);
+  const bNum = /^\d+$/.test(b);
+  if (aNum && bNum) return a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0;
+  if (aNum) return -1;
+  if (bNum) return 1;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function comparePrerelease(a: string, b: string): number {
+  const as = a.split('.');
+  const bs = b.split('.');
+  for (let i = 0; i < as.length && i < bs.length; i++) {
+    const c = compareIdentifier(as[i], bs[i]);
+    if (c !== 0) return c;
+  }
+  return as.length - bs.length;
+}
+
+/**
+ * Mirrors `Version.IsUpgradeOf` in x/fastupgrade: same major, and a later
+ * version in semver order (a final release comes after its prereleases).
+ */
+export function isFastUpgradeOf(target: FastUpgradeVersion, base: FastUpgradeVersion): boolean {
+  if (target.major !== base.major) return false;
+  if (target.minor !== base.minor) return target.minor > base.minor;
+  if (target.patch !== base.patch) return target.patch > base.patch;
+  if (target.prerelease === '') return base.prerelease !== '';
+  if (base.prerelease === '') return false;
+  return comparePrerelease(target.prerelease, base.prerelease) > 0;
 }
 
 /**
@@ -73,17 +136,22 @@ export function getSingleUpgradePlan(content: unknown): ScheduledUpgradePlan | n
 }
 
 /**
- * Whether a proposal can take the fast path, as far as the explorer can tell
- * from the proposal alone. The chain also requires the plan to be a later
- * release of the same major as the last completed upgrade; that is not checked
- * here.
+ * Whether a proposal can take the fast path, as far as the explorer can tell:
+ * an allowlisted proposer, one `MsgSoftwareUpgrade`, and a plan that upgrades
+ * `params.baseVersion` within the same major. The chain also checks the plan
+ * height and that the plan name has not run; a plan that already ran is not
+ * an upgrade of the running version, so it is excluded here too.
  */
 export function isFastUpgradeEligible(
   proposal: { proposer: string; content: unknown },
   params: FastUpgradeParams | null,
 ): boolean {
-  if (params?.enabled !== true) return false;
+  if (params?.enabled !== true || params.baseVersion == null) return false;
   if (!params.proposers.includes(proposal.proposer.toLowerCase())) return false;
   const plan = getSingleUpgradePlan(proposal.content);
-  return plan != null && isFastUpgradePlanName(plan.name, params.allowPrereleases);
+  if (plan == null) return false;
+  const target = parseFastUpgradeVersion(plan.name, params.allowPrereleases);
+  // Chain history: the base is parsed with prereleases always allowed.
+  const base = parseFastUpgradeVersion(params.baseVersion, true);
+  return target != null && base != null && isFastUpgradeOf(target, base);
 }
