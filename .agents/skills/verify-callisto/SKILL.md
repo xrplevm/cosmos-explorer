@@ -148,7 +148,7 @@ failure is one of three things, and the report says which:
 
 ## Requirements
 
-Go as in `apps/callisto/go.mod`, Node 22+, Docker or local Postgres
+Go as in `apps/callisto/go.mod`, Node as in the repo's `README.md` (the scripts need 22+), Docker or local Postgres
 binaries with `psql`, and network access to the network's RPC (HTTPS and
 WebSocket), REST API and gRPC endpoints named in its config, plus its EVM
 JSON-RPC for the doctor.
