@@ -44,7 +44,8 @@
     "verifiedProposers": [
       {
         "address": "ethm1z4f0lx5t3mwxq9799nlefpz7v0s0t0eed7w3w8",
-        "name": "Peersyst"
+        "name": "Peersyst",
+        "logoPath": "https://s3.amazonaws.com/keybase_processed_uploads/e9a8f1245e888370305c1f5a4e4a4505_360_360.jpg"
       }
     ]
   },
