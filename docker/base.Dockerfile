@@ -6,7 +6,7 @@ ENV TURBO_TEAM=$TURBO_TEAM
 WORKDIR /project
 RUN npm install -g pnpm@${PNPM_VERSION}
 
-# Install Go. Keep GO_VERSION equal to the toolchain line in go.work.
+# Install Go. Keep GO_VERSION equal to the toolchain line in apps/callisto/go.mod and packages/juno/go.mod.
 ARG GO_VERSION=1.26.12
 RUN apt-get update && apt-get install -y wget && \
     wget https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz && \
