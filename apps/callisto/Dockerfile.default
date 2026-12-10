@@ -1,12 +1,11 @@
 # Standalone callisto image. Build from the repository root so the local
 # packages/juno module (referenced via a replace directive) is available:
 # > docker build -f apps/callisto/Dockerfile.default -t callisto .
-# Keep GO_VERSION equal to the toolchain line in go.work.
+# Keep GO_VERSION equal to the toolchain line in apps/callisto/go.mod and packages/juno/go.mod.
 ARG GO_VERSION=1.26.12
 FROM golang:${GO_VERSION}-alpine AS builder
 RUN apk update && apk add --no-cache make git build-base gcc
 WORKDIR /go/src/github.com/xrplevm/cosmos-explorer
-COPY go.work go.work.sum ./
 COPY packages/juno ./packages/juno
 COPY apps/callisto ./apps/callisto
 WORKDIR /go/src/github.com/xrplevm/cosmos-explorer/apps/callisto

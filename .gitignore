@@ -10,3 +10,10 @@ next-env.d.ts
 
 # verify-explorer skill: run state and evidence
 .verify-explorer/
+
+# Go workspaces are a personal, local setting and are not committed: each
+# module builds on its own (apps/callisto reaches packages/juno through a
+# replace in its go.mod). Create one locally if you want it:
+#   go work init ./apps/callisto ./packages/juno
+go.work
+go.work.sum

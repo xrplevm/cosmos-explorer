@@ -72,7 +72,7 @@ Prerequisites:
 
 - Node.js 24+
 - pnpm 9+
-- Go 1.21+ for the Go packages; the `go` command downloads the toolchain pinned in `go.work`
+- Go 1.21+ for the Go packages; the `go` command downloads the toolchain pinned in each Go module's `go.mod`
 - golangci-lint (for Go linting)
 
 ```bash
