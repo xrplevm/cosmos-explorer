@@ -51,9 +51,11 @@ func (m *Module) UpdateProposalStatus(height int64, id uint64) error {
 	return nil
 }
 
-// updateProposalStatus updates given proposal status
+// updateProposalStatus updates given proposal status, and its messages: the chain can
+// rewrite them after submission (x/fastupgrade sets the upgrade plan height when it
+// closes a vote early), so the stored content follows the chain's copy.
 func (m *Module) updateProposalStatus(proposal *govtypesv1.Proposal) error {
-	return m.db.UpdateProposal(
+	err := m.db.UpdateProposal(
 		types.NewProposalUpdate(
 			proposal.Id,
 			proposal.Status.String(),
@@ -61,6 +63,11 @@ func (m *Module) updateProposalStatus(proposal *govtypesv1.Proposal) error {
 			proposal.VotingEndTime,
 		),
 	)
+	if err != nil {
+		return err
+	}
+
+	return m.db.UpdateProposalContent(proposal.Id, proposal.Messages)
 }
 
 // UpdateProposalsStakingPoolSnapshot updates

@@ -1,6 +1,6 @@
 module github.com/xrplevm/cosmos-explorer/apps/callisto
 
-go 1.26.0
+go 1.26.11
 
 toolchain go1.26.12
 
@@ -41,9 +41,11 @@ require (
 	// Juno (local monorepo package: packages/juno)
 	github.com/xrplevm/cosmos-explorer/packages/juno v0.0.0-00010101000000-000000000000
 
-	// XRPL EVM: node v11.5.0 (commit 30ca8911). The v11 tags still declare the
-	// module as node/v10, so Go can only resolve them as a v10 pseudo-version.
-	github.com/xrplevm/node/v10 v10.0.4-0.20261124121339-30ca891100df
+	// XRPL EVM: node v12 release candidate, for x/fastupgrade. Move to v12.0.0
+	// once it is tagged. The node pins the private priv-cosmos-sdk
+	// v0.53.8-xrplevm.2; the replace below still uses the public
+	// v0.53.8-xrplevm.1 (see the pull request).
+	github.com/xrplevm/node/v12 v12.0.0-rc.1
 
 	// Networking
 	google.golang.org/grpc v1.83.2
@@ -123,7 +125,7 @@ require (
 	github.com/cockroachdb/redact v1.1.6 // indirect
 	github.com/cockroachdb/tokenbucket v0.0.0-20230807174530-cc333fc44b06 // indirect
 	github.com/cometbft/cometbft-db v0.14.1 // indirect
-	github.com/consensys/gnark-crypto v0.18.1 // indirect
+	github.com/consensys/gnark-crypto v0.18.2 // indirect
 	github.com/cosmos/btcutil v1.0.5 // indirect
 	github.com/cosmos/cosmos-db v1.1.3 // indirect
 	github.com/cosmos/cosmos-proto v1.0.0-beta.5 // indirect
@@ -260,7 +262,7 @@ require (
 	github.com/tklauser/go-sysconf v0.3.15 // indirect
 	github.com/tklauser/numcpus v0.10.0 // indirect
 	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect
-	github.com/ulikunitz/xz v0.5.15 // indirect
+	github.com/ulikunitz/xz v0.5.18 // indirect
 	github.com/yusufpapurcu/wmi v1.2.4 // indirect
 	github.com/zondax/golem v0.27.0 // indirect
 	github.com/zondax/hid v0.9.2 // indirect
@@ -315,9 +317,8 @@ replace (
 	github.com/cosmos/cosmos-sdk => github.com/xrplevm/cosmos-sdk v0.53.8-xrplevm.1
 	// fix cosmos-sdk store path mismatch
 	github.com/cosmos/cosmos-sdk/store => cosmossdk.io/store v1.1.2
-	// use the XRPL EVM cosmos/evm fork. Node v11.5.0 pins the private
-	// cosmos-evm-priv-dec-1-2026 v0.6.6-xrplevm.2; this public tag is the same commit.
-	github.com/cosmos/evm => github.com/xrplevm/evm v0.6.6-xrplevm.2
+	// use the XRPL EVM cosmos/evm fork, as node v12.0.0-rc.1 pins it.
+	github.com/cosmos/evm => github.com/xrplevm/evm v0.6.6-xrplevm.3
 	// use Cosmos geth fork
 	github.com/ethereum/go-ethereum => github.com/cosmos/go-ethereum v1.16.2-cosmos-1
 	// Security Advisory https://github.com/advisories/GHSA-h395-qcrw-5vmq
