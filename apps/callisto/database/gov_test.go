@@ -377,6 +377,28 @@ func (suite *DbTestSuite) TestBigDipperDb_UpdateProposal() {
 	suite.Require().True(expected.Equals(stored))
 }
 
+func (suite *DbTestSuite) TestBigDipperDb_UpdateProposalContent() {
+	proposal := suite.getProposalRow(1)
+
+	// x/fastupgrade rewrites the plan height of the proposal's message when it closes the vote early
+	msgAny, err := codectypes.NewAnyWithValue(&upgradetypes.MsgSoftwareUpgrade{
+		Authority: "cosmos10d07y265gmmuvt4z0w9aw880jnsr700j6zn9kn",
+		Plan:      upgradetypes.Plan{Name: "v12.1.0", Height: 1150},
+	})
+	suite.Require().NoError(err)
+
+	err = suite.database.UpdateProposalContent(proposal.ID, []*codectypes.Any{msgAny})
+	suite.Require().NoError(err)
+
+	var content string
+	err = suite.database.SQL.Get(&content, `SELECT content FROM proposal WHERE id = $1`, proposal.ID)
+	suite.Require().NoError(err)
+	suite.Require().JSONEq(
+		`[{"@type": "/cosmos.upgrade.v1beta1.MsgSoftwareUpgrade", "authority": "cosmos10d07y265gmmuvt4z0w9aw880jnsr700j6zn9kn", "plan": {"name": "v12.1.0", "time": "0001-01-01T00:00:00Z", "height": "1150", "info": "", "upgraded_client_state": null}}]`,
+		content,
+	)
+}
+
 // -------------------------------------------------------------------------------------------------------------------
 
 func (suite *DbTestSuite) TestBigDipperDb_SaveDeposits() {

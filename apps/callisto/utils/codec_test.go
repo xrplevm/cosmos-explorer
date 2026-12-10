@@ -24,6 +24,7 @@ func TestCodecRegistersChainModuleMsgs(t *testing.T) {
 		"/ibc.applications.interchain_accounts.host.v1.MsgUpdateParams",
 		"/ibc.applications.transfer.v1.MsgUpdateParams",
 		"/ratelimit.v1.MsgAddRateLimit",
+		"/fastupgrade.MsgUpdateParams",
 	} {
 		_, err := reg.Resolve(typeURL)
 		require.NoError(t, err, typeURL)
