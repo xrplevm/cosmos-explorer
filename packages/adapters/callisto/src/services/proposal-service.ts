@@ -6,6 +6,7 @@ import {
   type ProposalVote,
   type ProposalDeposit,
   type GovParams,
+  type ProposalFilter,
 } from '@cosmos-explorer/core';
 import { type Fetcher, type CosmosRpcClient } from '@cosmos-explorer/utils';
 
@@ -22,6 +23,14 @@ const FALLBACK_GOV_PARAMS: GovParams = {
   expeditedVotingPeriodSeconds: 86400,
 };
 
+interface ProposalWhere {
+  proposer_address?: { _in: string[] };
+}
+
+function toProposalWhere(filter?: ProposalFilter): ProposalWhere {
+  return filter?.proposers ? { proposer_address: { _in: filter.proposers } } : {};
+}
+
 export class CallistoProposalService implements IProposalService {
   constructor(
     private readonly fetcher: Fetcher,
@@ -29,18 +38,18 @@ export class CallistoProposalService implements IProposalService {
     private readonly cosmosRpc?: CosmosRpcClient,
   ) {}
 
-  async getProposals(params?: {
-    limit?: number;
-    offset?: number;
-  }): Promise<ProposalSummary[]> {
+  async getProposals(
+    params?: { limit?: number; offset?: number } & ProposalFilter
+  ): Promise<ProposalSummary[]> {
     const response = await this.fetcher.graphql<
       ProposalsResponse,
-      { limit: number; offset: number }
+      { limit: number; offset: number; where: ProposalWhere }
     >({
       query: PROPOSALS_QUERY,
       variables: {
         limit: params?.limit ?? 20,
         offset: params?.offset ?? 0,
+        where: toProposalWhere(params),
       },
       operationName: 'Proposals',
     });
@@ -48,13 +57,13 @@ export class CallistoProposalService implements IProposalService {
     return mapProposals(response);
   }
 
-  async getActiveProposals(limit = 5): Promise<ProposalDetail[]> {
+  async getActiveProposals(limit = 5, filter?: ProposalFilter): Promise<ProposalDetail[]> {
     const response = await this.fetcher.graphql<
       ActiveProposalsResponse,
-      { limit: number }
+      { limit: number; where: ProposalWhere }
     >({
       query: ACTIVE_PROPOSALS_QUERY,
-      variables: { limit },
+      variables: { limit, where: toProposalWhere(filter) },
       operationName: 'ActiveProposals',
     });
 

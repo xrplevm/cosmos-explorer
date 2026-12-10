@@ -6,4 +6,5 @@ export {
   CallistoValidatorService,
   CallistoChainStatsService,
   CallistoProposalService,
+  CallistoFastUpgradeService,
 } from './services/index';

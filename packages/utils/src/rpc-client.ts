@@ -1,4 +1,6 @@
-import { networkError, rateLimit, upstreamError } from './errors';
+import { AppErrorCode } from '@cosmos-explorer/core';
+
+import { createAppError, networkError, rateLimit, upstreamError } from './errors';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -165,7 +167,14 @@ export class RpcClient {
 
       if (!response.ok) {
         const text = await response.text().catch(() => '');
-        throw upstreamError(text || `RPC request failed with status ${response.status}`);
+        const message = text || `RPC request failed with status ${response.status}`;
+        // A 404, or gRPC-gateway's 501 for an unregistered service, is a route
+        // the node does not serve (e.g. a module it does not run): report it
+        // as such, and never retry it.
+        if (response.status === 404 || response.status === 501) {
+          throw createAppError(message, { code: AppErrorCode.NOT_FOUND, statusCode: 404 });
+        }
+        throw upstreamError(message);
       }
 
       return (await response.json()) as T;
