@@ -10,3 +10,6 @@ next-env.d.ts
 
 # verify-explorer skill: run state and evidence
 .verify-explorer/
+
+# verify-callisto skill: run state and evidence
+.verify-callisto/
