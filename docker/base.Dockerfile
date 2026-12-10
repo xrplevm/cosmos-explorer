@@ -7,7 +7,7 @@ WORKDIR /project
 RUN npm install -g pnpm@${PNPM_VERSION}
 
 # Install Go. Keep GO_VERSION equal to the toolchain line in go.work.
-ARG GO_VERSION=1.26.11
+ARG GO_VERSION=1.26.12
 RUN apt-get update && apt-get install -y wget && \
     wget https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz && \
     tar -C /usr/local -xzf go${GO_VERSION}.linux-amd64.tar.gz && \
