@@ -2,6 +2,8 @@ module github.com/xrplevm/cosmos-explorer/apps/callisto
 
 go 1.26.11
 
+toolchain go1.26.12
+
 require (
 	// Cosmos SDK
 	cosmossdk.io/log v1.6.1

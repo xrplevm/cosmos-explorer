@@ -2,7 +2,7 @@ module github.com/xrplevm/cosmos-explorer/packages/juno
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	cosmossdk.io/log v1.6.1
