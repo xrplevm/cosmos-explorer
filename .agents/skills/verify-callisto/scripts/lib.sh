@@ -89,8 +89,10 @@ pg_start() {
     # but failed a later step.
     echo local >"$RUN/pg-mode"
     echo "$bin" >"$RUN/pg-bindir"
+    # TCP only (-k ''): every connection uses -h 127.0.0.1, and a Unix socket
+    # under a deep checkout would pass the ~107-byte socket path limit.
     as_pg_user "$bin/pg_ctl" -D "$RUN/pg/data" -l "$RUN/pg/server.log" -w \
-      -o "-p $PG_PORT -k $RUN/pg -c listen_addresses=127.0.0.1" start >/dev/null || {
+      -o "-p $PG_PORT -k '' -c listen_addresses=127.0.0.1" start >/dev/null || {
       echo "launch: Postgres did not start; see $RUN/pg/server.log" >&2
       return 1
     }

@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { bech32, normalizeTs, txHash, yamlGet, yamlModules, yamlSet } from "../scripts/lib.mjs";
+import { NETWORKS, bech32, network, normalizeTs, txHash, yamlGet, yamlModules, yamlSet } from "../scripts/lib.mjs";
 
 const SKILL = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPTS = join(SKILL, "scripts");
@@ -478,6 +478,22 @@ describe("lib.mjs", () => {
     assert.equal(normalizeTs("2026-11-19T10:00:01.9999996Z"), normalizeTs("2026-11-19 10:00:02"));
     assert.equal(normalizeTs("2026-11-19 18:32:23.1"), normalizeTs("2026-11-19 18:32:23.100000"));
     assert.notEqual(normalizeTs("2026-11-19 18:32:23.000001"), normalizeTs("2026-11-19 18:32:23"));
+  });
+  test("every network's Callisto config agrees with its explorer config", async () => {
+    assert.deepEqual(Object.keys(NETWORKS).sort(), ["devnet", "mainnet", "testnet"]);
+    for (const name of Object.keys(NETWORKS)) {
+      const net = network(name);
+      const src = readFileSync(net.config, "utf8");
+      const explorer = JSON.parse(readFileSync(net.explorerConfig, "utf8")).network;
+      assert.equal(explorer.chainEnv, name, name);
+      assert.equal(yamlGet(src, "chain.bech32_prefix"), explorer.bech32Prefix, name);
+      assert.equal(yamlGet(src, "node.config.rpc.address"), explorer.endpoints.cosmosRpc, name);
+    }
+  });
+  test("launch.sh accepts every network and nothing else", async () => {
+    const launch = readFileSync(join(SCRIPTS, "launch.sh"), "utf8");
+    const accepted = launch.match(/^\s*([a-z| ]+)\) NETWORK="\$1" ;;$/m)[1].split("|").map((s) => s.trim());
+    assert.deepEqual(accepted.sort(), Object.keys(NETWORKS).sort());
   });
   test("a config key is only found under its parent", async () => {
     const src = readFileSync(join(ROOT, "apps/callisto/configs/testnet-config.yaml"), "utf8");

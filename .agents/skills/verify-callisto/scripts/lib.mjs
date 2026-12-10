@@ -24,6 +24,11 @@ export const NETWORKS = {
     explorerConfig: "apps/explorer/src/config/chain.testnet.json",
     evmRpc: "https://rpc.testnet.xrplevm.org",
   },
+  devnet: {
+    config: "apps/callisto/configs/devnet-config.yaml",
+    explorerConfig: "apps/explorer/src/config/chain.devnet.json",
+    evmRpc: "https://rpc.devnet.xrplevm.org",
+  },
 };
 
 export function network(name) {

@@ -1,6 +1,6 @@
 ---
 name: verify-callisto
-description: Prove the Callisto indexer works by building it as the image does, running it against a real network (testnet or mainnet) on a throwaway Postgres from a little behind the chain head, letting it follow new blocks, and checking every indexed block, transaction and message against the chain's own RPC, its log for errors, and its module tables. Use it after any change to apps/callisto, packages/juno, their Go dependencies or toolchain, the network configs in apps/callisto/configs, or the Docker images, before opening or updating a pull request, and whenever asked to run Callisto and show it indexing.
+description: Prove the Callisto indexer works by building it as the image does, running it against a real network (testnet, mainnet or devnet) on a throwaway Postgres from a little behind the chain head, letting it follow new blocks, and checking every indexed block, transaction and message against the chain's own RPC, its log for errors, and its module tables. Use it after any change to apps/callisto, packages/juno, their Go dependencies or toolchain, the network configs in apps/callisto/configs, or the Docker images, before opening or updating a pull request, and whenever asked to run Callisto and show it indexing.
 ---
 
 # Verify Callisto
@@ -15,15 +15,16 @@ It cannot change the chain. It does not cover the explorer
 
 ## Why a recent window
 
-The public nodes are pruned (testnet keeps blocks from about 4.1M, mainnet
-from about 3.2M, while their heads are in the millions above), so genesis
-to head is not possible against them, and would take days anyway. Instead
+The testnet and mainnet nodes are pruned (testnet keeps blocks from about
+4.1M, mainnet from about 3.2M, while their heads are in the millions
+above), so genesis to head is not possible against them. Devnet keeps every
+block from 1, but genesis to head would still take days. Instead
 the run starts `--blocks` (default 50) behind the head, indexes up to it,
 then keeps following the chain for `--follow` (default 10) new blocks. That
 exercises both of Juno's paths, catching up on old blocks and reacting to
 new ones, on today's real traffic, with today's message types. Genesis is
 still parsed when the network's config asks for it (`parse_genesis: true`
-in both), because the consensus module needs it.
+in all three), because the consensus module needs it.
 
 What a window cannot prove: messages that did not happen in it. Testnet
 traffic is mostly `MsgEthereumTx`; a change to how a rarer message is
@@ -58,8 +59,13 @@ daemon answers, otherwise from local server binaries (`initdb`, `pg_ctl`
 and `psql` on PATH or in the usual install places).
 
 Test the network a change is aimed at. With no reason to prefer one, use
-testnet: it has live traffic and is nobody's production. One instance per
-checkout; launch refuses a second one and ports something else holds.
+testnet: it has live traffic and is nobody's production. Devnet runs the
+next node release before testnet and mainnet do, so use it for a change
+aimed at that release (a bump of `xrplevm/node` ahead of its upgrade), and
+to see that the current build keeps indexing once the chain has upgraded.
+Its traffic is light: a 50-block window often has no transactions at all,
+so raise `--blocks` and say which message types the report saw.
+One instance per checkout; launch refuses a second one and ports something else holds.
 
 ## 2. Doctor
 

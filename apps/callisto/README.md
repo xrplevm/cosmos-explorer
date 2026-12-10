@@ -44,6 +44,7 @@ Pre-configured network configs are provided in `configs/`:
 
 - `configs/testnet-config.yaml` — XRPL EVM Sidechain testnet
 - `configs/mainnet-config.yaml` — XRPL EVM Sidechain mainnet
+- `configs/devnet-config.yaml` — XRPL EVM Sidechain devnet (runs the next node release first)
 
 Copy the desired config before starting:
 

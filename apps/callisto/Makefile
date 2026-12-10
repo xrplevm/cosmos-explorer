@@ -102,6 +102,7 @@ update-config:
 		echo "Please specify a config file using CONFIG=<path> or use one of:"; \
 		echo "  make start-testnet        (uses configs/testnet-config.yaml)"; \
 		echo "  make start-mainnet        (uses configs/mainnet-config.yaml)"; \
+		echo "  make start-devnet         (uses configs/devnet-config.yaml)"; \
 		echo "  make start CONFIG=<path>  (uses your custom config)"; \
 		exit 1; \
 	fi
@@ -230,3 +231,11 @@ start-mainnet: start
 start-mainnet-clean: CONFIG=configs/mainnet-config.yaml
 start-mainnet-clean: start-clean
 .PHONY: start-mainnet-clean
+
+start-devnet: CONFIG=configs/devnet-config.yaml
+start-devnet: start
+.PHONY: start-devnet
+
+start-devnet-clean: CONFIG=configs/devnet-config.yaml
+start-devnet-clean: start-clean
+.PHONY: start-devnet-clean

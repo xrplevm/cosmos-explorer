@@ -2,7 +2,7 @@
 # Build Callisto as the image does and start it against a real network, on a
 # throwaway Postgres, from a little behind the chain head.
 #
-#   .agents/skills/verify-callisto/scripts/launch.sh [testnet|mainnet] [--blocks N] [--no-build]
+#   .agents/skills/verify-callisto/scripts/launch.sh [testnet|mainnet|devnet] [--blocks N] [--no-build]
 #
 # It indexes the last N blocks (default 50) and then keeps following the
 # chain, as production does once caught up. Ready means the first block of
@@ -14,7 +14,7 @@ BLOCKS=50
 BUILD=1
 while [ $# -gt 0 ]; do
   case "$1" in
-    mainnet | testnet) NETWORK="$1" ;;
+    mainnet | testnet | devnet) NETWORK="$1" ;;
     --blocks) BLOCKS="${2:?--blocks needs a number}"; shift ;;
     --no-build) BUILD=0 ;;
     *) echo "launch: unknown argument '$1'" >&2; exit 2 ;;
