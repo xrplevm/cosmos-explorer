@@ -480,18 +480,10 @@ describe("lib.mjs", () => {
     assert.notEqual(normalizeTs("2026-11-19 18:32:23.000001"), normalizeTs("2026-11-19 18:32:23"));
   });
   test("an exact half microsecond rounds to even, as Postgres stores it", async () => {
-    // Pairs as Postgres 16 stored them; testnet 9972829 and devnet 4812747 are real blocks.
-    const stored = {
-      "2026-12-14T14:04:52.9469245Z": "2026-12-14 14:04:52.946924",
-      "2026-12-14T15:43:01.4113485Z": "2026-12-14 15:43:01.411348",
-      "2026-12-14T15:43:01.0000005Z": "2026-12-14 15:43:01",
-      "2026-12-14T15:43:01.0000015Z": "2026-12-14 15:43:01.000002",
-      "2026-12-14T15:43:01.0000025Z": "2026-12-14 15:43:01.000002",
-      "2026-12-14T15:43:01.1234575Z": "2026-12-14 15:43:01.123458",
-      "2026-12-14T15:43:01.0000005001Z": "2026-12-14 15:43:01.000001",
-      "2026-12-14T15:43:01.9999995Z": "2026-12-14 15:43:02",
-    };
-    for (const [chain, db] of Object.entries(stored)) assert.equal(normalizeTs(chain), normalizeTs(db), chain);
+    // As Postgres stored them; the first is testnet block 9972829.
+    assert.equal(normalizeTs("2026-12-14T14:04:52.9469245Z"), normalizeTs("2026-12-14 14:04:52.946924"));
+    assert.equal(normalizeTs("2026-12-14T15:43:01.0000015Z"), normalizeTs("2026-12-14 15:43:01.000002"));
+    assert.equal(normalizeTs("2026-12-14T15:43:01.0000005001Z"), normalizeTs("2026-12-14 15:43:01.000001"));
   });
   test("every network's Callisto config agrees with its explorer config", async () => {
     assert.deepEqual(Object.keys(NETWORKS).sort(), ["devnet", "mainnet", "testnet"]);

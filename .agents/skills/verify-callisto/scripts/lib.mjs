@@ -202,8 +202,7 @@ export function bech32(prefix, hex) {
 // Postgres stores timestamps rounded to microseconds and prints them like
 // "2026-11-19 18:32:23.021099" (trailing zeros dropped); CometBFT prints
 // "2026-11-19T18:32:23.021099041Z". Both become microseconds since the epoch,
-// rounded the way Postgres rounds, so they compare exactly: to the nearest
-// microsecond, and an exact half (".0000015", ".4113485") to the even one.
+// rounded the way Postgres rounds (an exact half to even), so they compare exactly.
 export function normalizeTs(s) {
   const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?/);
   if (!m) return String(s);
@@ -211,8 +210,7 @@ export function normalizeTs(s) {
   const seconds = BigInt(Date.UTC(+y, +mo - 1, +d, +h, +mi, +sec) / 1000);
   let micros = BigInt(frac.padEnd(6, "0").slice(0, 6));
   const rest = frac.slice(6).replace(/0+$/, "");
-  const half = rest === "5";
-  if (rest > "5" || (half && micros % 2n === 1n)) micros += 1n;
+  if (rest > "5" || (rest === "5" && micros % 2n === 1n)) micros += 1n;
   return String(seconds * 1000000n + micros);
 }
 
