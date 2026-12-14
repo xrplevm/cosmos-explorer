@@ -480,10 +480,11 @@ describe("lib.mjs", () => {
     assert.notEqual(normalizeTs("2026-11-19 18:32:23.000001"), normalizeTs("2026-11-19 18:32:23"));
   });
   test("an exact half microsecond rounds to even, as Postgres stores it", async () => {
-    // As Postgres stored them; the first is testnet block 9972829.
+    // As Postgres 16 stored them; the first is testnet block 9972829.
     assert.equal(normalizeTs("2026-12-14T14:04:52.9469245Z"), normalizeTs("2026-12-14 14:04:52.946924"));
     assert.equal(normalizeTs("2026-12-14T15:43:01.0000015Z"), normalizeTs("2026-12-14 15:43:01.000002"));
-    assert.equal(normalizeTs("2026-12-14T15:43:01.0000005001Z"), normalizeTs("2026-12-14 15:43:01.000001"));
+    assert.equal(normalizeTs("2026-12-14T15:43:01.065229500Z"), normalizeTs("2026-12-14 15:43:01.065229"));
+    assert.equal(normalizeTs("2026-12-14T15:43:01.0001265Z"), normalizeTs("2026-12-14 15:43:01.000127"));
   });
   test("every network's Callisto config agrees with its explorer config", async () => {
     assert.deepEqual(Object.keys(NETWORKS).sort(), ["devnet", "mainnet", "testnet"]);
