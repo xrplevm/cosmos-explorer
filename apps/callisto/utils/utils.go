@@ -8,10 +8,12 @@ import (
 	"google.golang.org/grpc/metadata"
 )
 
-// RemoveDuplicateValues removes the duplicated values from the given slice
+// RemoveDuplicateValues removes the duplicated values from the given slice.
+// It never returns nil: an empty input gives an empty slice, which Postgres
+// stores as an empty array where nil would be NULL.
 func RemoveDuplicateValues(slice []string) []string {
 	keys := make(map[string]bool)
-	var list []string
+	list := []string{}
 
 	for _, entry := range slice {
 		if _, value := keys[entry]; !value {
