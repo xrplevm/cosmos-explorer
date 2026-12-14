@@ -13,8 +13,9 @@ Callisto is a blockchain indexer (formerly BDJuno) built on the Juno framework d
 
 ### 1. Install Go
 
-Install any Go 1.21 or newer. The exact toolchain is pinned by the `toolchain`
-line in `apps/callisto/go.mod` (and kept equal in `packages/juno/go.mod`), and
+Install any Go 1.21 or newer. The exact Go is pinned in `apps/callisto/go.mod`
+(by its `go` line; a `toolchain` line would only repeat it, so `go mod tidy`
+drops it) and kept equal in the `toolchain` line of `packages/juno/go.mod`, and
 the `go` command downloads and uses it automatically (with the default
 `GOTOOLCHAIN=auto`):
 
