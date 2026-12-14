@@ -1,8 +1,6 @@
 module github.com/xrplevm/cosmos-explorer/apps/callisto
 
-go 1.26.11
-
-toolchain go1.26.12
+go 1.26.12
 
 require (
 	// Cosmos SDK
@@ -45,7 +43,7 @@ require (
 	// once it is tagged. The node pins the private priv-cosmos-sdk
 	// v0.53.8-xrplevm.2; the replace below still uses the public
 	// v0.53.8-xrplevm.1 (see the pull request).
-	github.com/xrplevm/node/v12 v12.0.0-rc.1
+	github.com/xrplevm/node/v12 v12.0.0-rc.2
 
 	// Networking
 	google.golang.org/grpc v1.83.2
@@ -317,7 +315,7 @@ replace (
 	github.com/cosmos/cosmos-sdk => github.com/xrplevm/cosmos-sdk v0.53.8-xrplevm.1
 	// fix cosmos-sdk store path mismatch
 	github.com/cosmos/cosmos-sdk/store => cosmossdk.io/store v1.1.2
-	// use the XRPL EVM cosmos/evm fork, as node v12.0.0-rc.1 pins it.
+	// use the XRPL EVM cosmos/evm fork, as node v12.0.0-rc.2 pins it.
 	github.com/cosmos/evm => github.com/xrplevm/evm v0.6.6-xrplevm.3
 	// use Cosmos geth fork
 	github.com/ethereum/go-ethereum => github.com/cosmos/go-ethereum v1.16.2-cosmos-1
