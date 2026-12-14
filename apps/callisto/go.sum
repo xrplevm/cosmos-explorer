@@ -973,8 +973,8 @@ github.com/xrplevm/cosmos-sdk v0.53.8-xrplevm.1 h1:ffhpB19vkAi52quZnJvrzqsqxMEs8
 github.com/xrplevm/cosmos-sdk v0.53.8-xrplevm.1/go.mod h1:b/De6uhCfooGEy4kE5G4C0A+MxK9aPr0nZNMyR+PmY0=
 github.com/xrplevm/evm v0.6.6-xrplevm.3 h1:wWSOGKZq32LKctfvGms+01lBbgZsUTX+nvq0Wzl0cZU=
 github.com/xrplevm/evm v0.6.6-xrplevm.3/go.mod h1:LeGZzpunXiTwgHHcPNEbVB/j04CFXV8muotjbKE7V9c=
-github.com/xrplevm/node/v12 v12.0.0-rc.1 h1:LgKA2BsR/gyGBKov2Qddbv5D17RXy/yAoH2IgbmiZsg=
-github.com/xrplevm/node/v12 v12.0.0-rc.1/go.mod h1:xfN3MZE4RFNJSM6K5YwZTSI6OaETe6o26TjMCerrG/I=
+github.com/xrplevm/node/v12 v12.0.0-rc.2 h1:EQ9ylAtuhf6gHGX6HN90dIogxXlpkYEMaWNNmOz0nRM=
+github.com/xrplevm/node/v12 v12.0.0-rc.2/go.mod h1:pGu+guWecbjvSEZSoYVwasMYk0spZod0VKluiFprAEU=
 github.com/yuin/goldmark v1.1.27/go.mod h1:3hX8gzYuyVAZsxl0MRgGTJEmQBFcNTphYh9decYSb74=
 github.com/yuin/goldmark v1.2.1/go.mod h1:3hX8gzYuyVAZsxl0MRgGTJEmQBFcNTphYh9decYSb74=
 github.com/yuin/goldmark v1.4.13/go.mod h1:6yULJ656Px+3vBD8DxQVa3kxgyrAnzto9xy5taEt/CY=
