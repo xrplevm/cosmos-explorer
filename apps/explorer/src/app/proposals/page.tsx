@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Pagination } from "@cosmos-explorer/ui/pagination";
 import { PAGE_SIZE_OPTIONS } from "@cosmos-explorer/ui/pagination-constants";
+import { isFastUpgradeEligible } from "@cosmos-explorer/core";
 import { ProposalList } from "@/components/proposal-list";
+import type { ProposalListRow } from "@/components/proposal-list";
 import { getServices } from "@/lib/services";
 import { getVerifiedProposers, loadFastUpgradeParams } from "@/lib/governance";
 import { buildPageMetadata } from "@/lib/metadata";
@@ -45,14 +47,26 @@ export default async function ProposalsPage({
     loadFastUpgradeParams(),
   ]);
   const hasNextPage = proposals.length > pageSize;
-  const visibleProposals = hasNextPage ? proposals.slice(0, pageSize) : proposals;
+  // ProposalList runs in the browser: send each row without its messages,
+  // only whether it can take the fast path.
+  const rows = (hasNextPage ? proposals.slice(0, pageSize) : proposals).map(
+    (proposal): ProposalListRow => {
+      const { content: _content, ...row } = proposal;
+      return {
+        ...row,
+        fastUpgradeTimelockBlocks:
+          fastUpgradeParams != null && isFastUpgradeEligible(proposal, fastUpgradeParams)
+            ? fastUpgradeParams.timelockBlocks
+            : null,
+      };
+    },
+  );
 
   return (
     <div className="space-y-6">
       <ProposalList
-        proposals={visibleProposals}
+        proposals={rows}
         verifiedProposers={verifiedProposers}
-        fastUpgradeParams={fastUpgradeParams}
         showUnverified={showUnverified}
         canFilterUnverified={verifiedProposers.length > 0}
       />

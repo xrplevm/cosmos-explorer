@@ -18,14 +18,19 @@ import { ProposalIcon } from "@cosmos-explorer/ui/proposal-icon";
 import { StatusBadge } from "@/components/status-badge";
 import { Timestamp } from "@/components/timestamp";
 import Link from "next/link";
-import { isFastUpgradeEligible } from "@cosmos-explorer/core";
-import type { FastUpgradeParams, ProposalSummary, ProposalStatus } from "@cosmos-explorer/core";
+import type { ProposalSummary, ProposalStatus } from "@cosmos-explorer/core";
 import {
   findVerifiedProposer,
   ImmediateBadge,
   VerifiedProposerBadge,
 } from "@/components/proposal-badges";
 import type { VerifiedProposer } from "@/lib/governance";
+
+/** A proposal row as the server sends it: no messages, eligibility worked out. */
+export type ProposalListRow = Omit<ProposalSummary, "content"> & {
+  /** Timelock blocks when the proposal can take the fast-upgrade path. */
+  fastUpgradeTimelockBlocks: number | null;
+};
 
 function toStatusLabel(status: ProposalStatus): string {
   switch (status) {
@@ -47,13 +52,11 @@ function toStatusLabel(status: ProposalStatus): string {
 export function ProposalList({
   proposals,
   verifiedProposers,
-  fastUpgradeParams,
   showUnverified,
   canFilterUnverified,
 }: {
-  proposals: ProposalSummary[];
+  proposals: ProposalListRow[];
   verifiedProposers: VerifiedProposer[];
-  fastUpgradeParams: FastUpgradeParams | null;
   showUnverified: boolean;
   canFilterUnverified: boolean;
 }) {
@@ -141,10 +144,9 @@ export function ProposalList({
                           <CardTitle className="text-base truncate">{proposal.title}</CardTitle>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
-                          {fastUpgradeParams != null &&
-                            isFastUpgradeEligible(proposal, fastUpgradeParams) && (
-                              <ImmediateBadge timelockBlocks={fastUpgradeParams.timelockBlocks} />
-                            )}
+                          {proposal.fastUpgradeTimelockBlocks != null && (
+                            <ImmediateBadge timelockBlocks={proposal.fastUpgradeTimelockBlocks} />
+                          )}
                           <StatusBadge status={toStatusLabel(proposal.status)} />
                         </div>
                       </div>

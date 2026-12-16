@@ -24,7 +24,7 @@ export function UpgradeCountdown({ schedule }: { schedule: UpgradeSchedule }) {
         />
       ) : (
         <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
-          {schedule.phase === "timelock" ? "Applying at" : "Upgrade at"}
+          {schedule.phase === "timelock" ? "Applying" : "Upgrade"}
         </p>
       )}
       <p className="text-[10px] text-muted-foreground">

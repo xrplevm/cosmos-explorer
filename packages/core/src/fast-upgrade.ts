@@ -1,3 +1,5 @@
+import type { ProposalStatus } from './proposal';
+
 /**
  * Domain contracts for the XRPL EVM `x/fastupgrade` module (node v12+), which
  * closes the vote on an eligible minor software upgrade early once gov's own
@@ -137,15 +139,19 @@ export function getSingleUpgradePlan(content: unknown): ScheduledUpgradePlan | n
 
 /**
  * Whether a proposal can take the fast path, as far as the explorer can tell:
- * an allowlisted proposer, one `MsgSoftwareUpgrade`, and a plan that upgrades
- * `params.baseVersion` within the same major. The chain also checks the plan
- * height and that the plan name has not run; a plan that already ran is not
- * an upgrade of the running version, so it is excluded here too.
+ * still in deposit or voting, an allowlisted proposer, one
+ * `MsgSoftwareUpgrade`, and a plan that upgrades `params.baseVersion` within
+ * the same major. Only an open proposal can take the fast path: a plan that
+ * already ran can still compare newer than the running version (devnet runs
+ * `v12.0.0-rc.2` after applying `v12.0.0`), and a closed proposal's pending
+ * upgrade has its own countdown. The chain also checks the plan height and
+ * that the plan name has not run.
  */
 export function isFastUpgradeEligible(
-  proposal: { proposer: string; content: unknown },
+  proposal: { proposer: string; status: ProposalStatus; content: unknown },
   params: FastUpgradeParams | null,
 ): boolean {
+  if (proposal.status !== 'deposit' && proposal.status !== 'voting') return false;
   if (params?.enabled !== true || params.baseVersion == null) return false;
   if (!params.proposers.includes(proposal.proposer.toLowerCase())) return false;
   const plan = getSingleUpgradePlan(proposal.content);

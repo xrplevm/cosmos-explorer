@@ -42,11 +42,12 @@ export interface UpgradeSchedule {
 
 /**
  * When the upgrade a proposal carries is going to run, if it is pending.
- * Returns `null` for any other proposal, and when the chain cannot be read
- * (the failure is logged).
+ * Returns `null` for any other proposal, when the vote ends before the timer
+ * can (so the voting countdown is the one that counts), and when the chain
+ * cannot be read (the failure is logged).
  */
 export async function getUpgradeSchedule(
-  proposal: Pick<ProposalSummary, "id" | "status" | "content">,
+  proposal: Pick<ProposalSummary, "id" | "status" | "content" | "votingEndTime">,
 ): Promise<UpgradeSchedule | null> {
   const plan = getSingleUpgradePlan(proposal.content);
   if (plan == null) return null;
@@ -75,13 +76,22 @@ export async function getUpgradeSchedule(
     const latest = stats.latestBlock;
     if (latest != null && latest.height >= upgradeHeight) return null;
 
-    const estimatedAt =
+    const estimateAt = (height: number): number | null =>
       latest != null && stats.averageBlockTime != null && latest.timestamp
-        ? new Date(
-            new Date(latest.timestamp).getTime() +
-              (upgradeHeight - latest.height) * stats.averageBlockTime * 1000,
-          ).toISOString()
+        ? new Date(latest.timestamp).getTime() +
+          (height - latest.height) * stats.averageBlockTime * 1000
         : null;
+    const estimatedMs = estimateAt(upgradeHeight);
+    const estimatedAt = estimatedMs != null ? new Date(estimatedMs).toISOString() : null;
+
+    // x/fastupgrade drops the timer when the vote's own end comes before
+    // H-1: gov's normal tally then decides, so show the voting deadline.
+    if (phase === "timelock" && proposal.votingEndTime) {
+      const lastVoteMs = estimateAt(upgradeHeight - 1);
+      if (lastVoteMs != null && new Date(proposal.votingEndTime).getTime() < lastVoteMs) {
+        return null;
+      }
+    }
 
     return { phase, upgradeHeight, latestHeight: latest?.height ?? null, estimatedAt };
   } catch (error) {
