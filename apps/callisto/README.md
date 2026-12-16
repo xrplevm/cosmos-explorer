@@ -4,7 +4,7 @@ Callisto is a blockchain indexer (formerly BDJuno) built on the Juno framework d
 
 ## Requirements
 
-- Go 1.21+ (the `go` command downloads the toolchain pinned in the repository's `go.work`)
+- Go 1.21+ (the `go` command downloads the toolchain pinned in its `go.mod`)
 - PostgreSQL 17 (provided by docker-compose)
 - Docker & Docker Compose
 - Hasura 2.6.1 (provided by docker-compose, auto-applies metadata via `cli-migrations-v3`)
@@ -13,12 +13,15 @@ Callisto is a blockchain indexer (formerly BDJuno) built on the Juno framework d
 
 ### 1. Install Go
 
-Install any Go 1.21 or newer. The repository pins the exact toolchain in
-`go.work` (its `toolchain` line), and the `go` command downloads and uses it
-automatically (with the default `GOTOOLCHAIN=auto`):
+Install any Go 1.21 or newer. The exact Go is pinned in `apps/callisto/go.mod`
+(by its `go` line; a `toolchain` line would only repeat it, so `go mod tidy`
+drops it) and kept equal in the `toolchain` line of `packages/juno/go.mod`, and
+the `go` command downloads and uses it automatically (with the default
+`GOTOOLCHAIN=auto`):
 
 ```bash
-go version   # run inside the repository: reports the pinned toolchain
+cd apps/callisto
+go version   # reports the pinned toolchain
 ```
 
 ### 2. Build

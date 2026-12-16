@@ -174,7 +174,7 @@ require (
 // cosmos-sdk v0.53 still expects cosmossdk.io/core v0.11.x (matches apps/callisto)
 replace (
 	// Keep these in step with apps/callisto/go.mod, so Juno builds and tests
-	// against the same graph standalone (GOWORK=off) as inside the workspace.
+	// against the same dependency graph on its own as inside the callisto build.
 	// cosmos-sdk v0.53 still expects cosmossdk.io/core v0.11.x
 	cosmossdk.io/core => cosmossdk.io/core v0.11.3
 	// use cosmos fork of keyring

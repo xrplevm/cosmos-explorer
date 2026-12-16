@@ -37,7 +37,6 @@ jobs:
               - '**/*.go'
               - '**/*.mod'
               - '**/*.sum'
-              - 'go.work'
               - '**/.golangci.yaml'
               - 'apps/callisto/Makefile'
               - 'packages/juno/Makefile'
