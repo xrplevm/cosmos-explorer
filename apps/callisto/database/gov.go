@@ -62,6 +62,19 @@ func (db *Db) GetGovParams() (*types.GovParams, error) {
 
 // --------------------------------------------------------------------------------------------------------------------
 
+// marshalProposalMessages returns the JSON array stored in proposal.content
+func (db *Db) marshalProposalMessages(messages []*codectypes.Any) (string, error) {
+	jsonMessages := make([]string, 0, len(messages))
+	for _, msg := range messages {
+		contentBz, err := db.cdc.MarshalJSON(msg)
+		if err != nil {
+			return "", fmt.Errorf("error while marshalling proposal msg: %s", err)
+		}
+		jsonMessages = append(jsonMessages, string(contentBz))
+	}
+	return fmt.Sprintf("[%s]", strings.Join(jsonMessages, ",")), nil
+}
+
 // SaveProposals allows to save for the given height the given total amount of coins
 func (db *Db) SaveProposals(proposals []types.Proposal) error {
 	if len(proposals) == 0 {
@@ -86,13 +99,9 @@ INSERT INTO proposal(
 		proposalsQuery += fmt.Sprintf("($%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d),",
 			vi+1, vi+2, vi+3, vi+4, vi+5, vi+6, vi+7, vi+8, vi+9, vi+10, vi+11)
 
-		var jsonMessages []string
-		for _, msg := range proposal.Messages {
-			contentBz, err := db.cdc.MarshalJSON(msg)
-			if err != nil {
-				return fmt.Errorf("error while marshalling proposal msg: %s", err)
-			}
-			jsonMessages = append(jsonMessages, string(contentBz))
+		content, err := db.marshalProposalMessages(proposal.Messages)
+		if err != nil {
+			return err
 		}
 
 		proposalsParams = append(proposalsParams,
@@ -100,7 +109,7 @@ INSERT INTO proposal(
 			proposal.Title,
 			proposal.Summary,
 			proposal.Metadata,
-			fmt.Sprintf("[%s]", strings.Join(jsonMessages, ",")),
+			content,
 			proposal.Proposer,
 			proposal.Status,
 			proposal.SubmitTime,
@@ -210,6 +219,24 @@ func (db *Db) UpdateProposal(update types.ProposalUpdate) error {
 		update.VotingEndTime,
 		update.ProposalID,
 	)
+	if err != nil {
+		return fmt.Errorf("error while updating proposal %d: %s", update.ProposalID, err)
+	}
+
+	return nil
+}
+
+// UpdateProposalWithContent is UpdateProposal that also replaces the stored messages, in one
+// statement. The chain can rewrite a proposal's messages after submission: x/fastupgrade sets
+// the upgrade plan height when it closes a vote early.
+func (db *Db) UpdateProposalWithContent(update types.ProposalUpdate, messages []*codectypes.Any) error {
+	content, err := db.marshalProposalMessages(messages)
+	if err != nil {
+		return err
+	}
+
+	query := `UPDATE proposal SET status = $1, voting_start_time = $2, voting_end_time = $3, content = $4 WHERE id = $5`
+	_, err = db.SQL.Exec(query, update.Status, update.VotingStartTime, update.VotingEndTime, content, update.ProposalID)
 	if err != nil {
 		return fmt.Errorf("error while updating proposal %d: %s", update.ProposalID, err)
 	}
