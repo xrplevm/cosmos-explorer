@@ -226,18 +226,19 @@ func (db *Db) UpdateProposal(update types.ProposalUpdate) error {
 	return nil
 }
 
-// UpdateProposalContent replaces the stored messages of the proposal with the given id.
-// The chain can rewrite a proposal's messages after submission: x/fastupgrade sets the
-// upgrade plan height when it closes a vote early.
-func (db *Db) UpdateProposalContent(proposalID uint64, messages []*codectypes.Any) error {
+// UpdateProposalWithContent is UpdateProposal that also replaces the stored messages, in one
+// statement. The chain can rewrite a proposal's messages after submission: x/fastupgrade sets
+// the upgrade plan height when it closes a vote early.
+func (db *Db) UpdateProposalWithContent(update types.ProposalUpdate, messages []*codectypes.Any) error {
 	content, err := db.marshalProposalMessages(messages)
 	if err != nil {
 		return err
 	}
 
-	_, err = db.SQL.Exec(`UPDATE proposal SET content = $1 WHERE id = $2`, content, proposalID)
+	query := `UPDATE proposal SET status = $1, voting_start_time = $2, voting_end_time = $3, content = $4 WHERE id = $5`
+	_, err = db.SQL.Exec(query, update.Status, update.VotingStartTime, update.VotingEndTime, content, update.ProposalID)
 	if err != nil {
-		return fmt.Errorf("error while updating proposal %d content: %s", proposalID, err)
+		return fmt.Errorf("error while updating proposal %d: %s", update.ProposalID, err)
 	}
 
 	return nil

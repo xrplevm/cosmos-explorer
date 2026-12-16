@@ -377,8 +377,23 @@ func (suite *DbTestSuite) TestBigDipperDb_UpdateProposal() {
 	suite.Require().True(expected.Equals(stored))
 }
 
-func (suite *DbTestSuite) TestBigDipperDb_UpdateProposalContent() {
+func (suite *DbTestSuite) TestBigDipperDb_UpdateProposalWithContent() {
 	proposal := suite.getProposalRow(1)
+	votingEnd := testutils.NewTimePointer(time.Date(2020, 1, 1, 01, 00, 00, 000, time.UTC))
+	update := types.NewProposalUpdate(proposal.ID, govtypesv1.StatusPassed.String(), proposal.VotingStartTime, votingEnd)
+
+	var stored dbtypes.ProposalRow
+	get := func() {
+		suite.Require().NoError(suite.database.SQL.Get(&stored, `SELECT * FROM proposal WHERE id = $1`, proposal.ID))
+	}
+	get()
+	before := stored
+
+	// A message that cannot be marshalled fails before anything is written
+	bad := &codectypes.Any{TypeUrl: "/unknown.Msg", Value: []byte{1}}
+	suite.Require().Error(suite.database.UpdateProposalWithContent(update, []*codectypes.Any{bad}))
+	get()
+	suite.Require().True(before.Equals(stored))
 
 	// x/fastupgrade rewrites the plan height of the proposal's message when it closes the vote early
 	msgAny, err := codectypes.NewAnyWithValue(&upgradetypes.MsgSoftwareUpgrade{
@@ -386,16 +401,14 @@ func (suite *DbTestSuite) TestBigDipperDb_UpdateProposalContent() {
 		Plan:      upgradetypes.Plan{Name: "v12.1.0", Height: 1150},
 	})
 	suite.Require().NoError(err)
+	suite.Require().NoError(suite.database.UpdateProposalWithContent(update, []*codectypes.Any{msgAny}))
 
-	err = suite.database.UpdateProposalContent(proposal.ID, []*codectypes.Any{msgAny})
-	suite.Require().NoError(err)
-
-	var content string
-	err = suite.database.SQL.Get(&content, `SELECT content FROM proposal WHERE id = $1`, proposal.ID)
-	suite.Require().NoError(err)
+	get()
+	suite.Require().Equal(govtypesv1.StatusPassed.String(), stored.Status)
+	suite.Require().True(votingEnd.Equal(stored.VotingEndTime.Time))
 	suite.Require().JSONEq(
 		`[{"@type": "/cosmos.upgrade.v1beta1.MsgSoftwareUpgrade", "authority": "cosmos10d07y265gmmuvt4z0w9aw880jnsr700j6zn9kn", "plan": {"name": "v12.1.0", "time": "0001-01-01T00:00:00Z", "height": "1150", "info": "", "upgraded_client_state": null}}]`,
-		content,
+		stored.Content,
 	)
 }
 
