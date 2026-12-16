@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Pagination } from "@cosmos-explorer/ui/pagination";
 import { PAGE_SIZE_OPTIONS } from "@cosmos-explorer/ui/pagination-constants";
-import { isFastUpgradeEligible } from "@cosmos-explorer/core";
+import { getFastUpgradeTimelockBlocks } from "@cosmos-explorer/core";
 import { ProposalList } from "@/components/proposal-list";
 import type { ProposalListRow } from "@/components/proposal-list";
 import { getServices } from "@/lib/services";
@@ -54,10 +54,7 @@ export default async function ProposalsPage({
       const { content: _content, ...row } = proposal;
       return {
         ...row,
-        fastUpgradeTimelockBlocks:
-          fastUpgradeParams != null && isFastUpgradeEligible(proposal, fastUpgradeParams)
-            ? fastUpgradeParams.timelockBlocks
-            : null,
+        fastUpgradeTimelockBlocks: getFastUpgradeTimelockBlocks(proposal, fastUpgradeParams),
       };
     },
   );

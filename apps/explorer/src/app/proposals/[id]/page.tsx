@@ -25,7 +25,7 @@ import {
   UnverifiedProposerNotice,
   VerifiedProposerBadge,
 } from "@/components/proposal-badges";
-import { isFastUpgradeEligible } from "@cosmos-explorer/core";
+import { getFastUpgradeTimelockBlocks } from "@cosmos-explorer/core";
 import type { ProposalStatus } from "@cosmos-explorer/core";
 
 function toStatusLabel(status: ProposalStatus): string {
@@ -84,10 +84,7 @@ export default async function ProposalDetailPage({
   const upgradeSchedule = await getUpgradeSchedule(proposal);
   const verifiedProposers = getVerifiedProposers();
   const verifiedProposer = findVerifiedProposer(proposal.proposer, verifiedProposers);
-  const fastUpgradeTimelockBlocks =
-    fastUpgradeParams != null && isFastUpgradeEligible(proposal, fastUpgradeParams)
-      ? fastUpgradeParams.timelockBlocks
-      : null;
+  const fastUpgradeTimelockBlocks = getFastUpgradeTimelockBlocks(proposal, fastUpgradeParams);
 
   const metrics = computeVotingMetrics(
     proposal.tally,

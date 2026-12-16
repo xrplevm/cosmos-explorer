@@ -161,3 +161,14 @@ export function isFastUpgradeEligible(
   const base = parseFastUpgradeVersion(params.baseVersion, true);
   return target != null && base != null && isFastUpgradeOf(target, base);
 }
+
+/**
+ * The timelock the Immediate tag shows: `params.timelockBlocks` when the
+ * proposal can take the fast path, `null` otherwise.
+ */
+export function getFastUpgradeTimelockBlocks(
+  proposal: { proposer: string; status: ProposalStatus; content: unknown },
+  params: FastUpgradeParams | null,
+): number | null {
+  return params != null && isFastUpgradeEligible(proposal, params) ? params.timelockBlocks : null;
+}

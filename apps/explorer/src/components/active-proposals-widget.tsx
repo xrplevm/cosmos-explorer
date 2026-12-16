@@ -12,7 +12,7 @@ import {
 import type { UpgradeSchedule } from "@/lib/governance";
 import { ImmediateBadge } from "@/components/proposal-badges";
 import { UpgradeCountdown } from "@/components/upgrade-countdown";
-import { isFastUpgradeEligible } from "@cosmos-explorer/core";
+import { getFastUpgradeTimelockBlocks } from "@cosmos-explorer/core";
 import type { ProposalDetail } from "@cosmos-explorer/core";
 
 function isProposalExpired(endTime: string | null): boolean {
@@ -187,10 +187,7 @@ export async function ActiveProposalsWidget() {
     featured.votingEndTime,
   );
   const upgradeSchedule = await getUpgradeSchedule(featured);
-  const fastUpgradeTimelockBlocks =
-    fastUpgradeParams != null && isFastUpgradeEligible(featured, fastUpgradeParams)
-      ? fastUpgradeParams.timelockBlocks
-      : null;
+  const fastUpgradeTimelockBlocks = getFastUpgradeTimelockBlocks(featured, fastUpgradeParams);
 
   return (
     <div className="rounded-xl border border-border bg-card p-4">

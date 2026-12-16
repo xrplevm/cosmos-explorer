@@ -52,6 +52,7 @@ export {
   type IFastUpgradeService,
   getSingleUpgradePlan,
   isFastUpgradeEligible,
+  getFastUpgradeTimelockBlocks,
   isFastUpgradeOf,
   isFastUpgradePlanName,
   parseFastUpgradeVersion,
