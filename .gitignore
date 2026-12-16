@@ -17,3 +17,6 @@ go.work.sum
 
 # verify-explorer skill: run state and evidence
 .verify-explorer/
+
+# verify-callisto skill: run state and evidence
+.verify-callisto/

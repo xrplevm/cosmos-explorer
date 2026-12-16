@@ -77,7 +77,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v6
         with:
-          # v6 installs the toolchain directive (the Go that ships), not the go minimum
+          # v6 installs the toolchain directive if there is one, else the go line (the Go that ships)
           go-version-file: apps/callisto/go.mod
 
       - name: Lint juno
@@ -135,7 +135,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v6
         with:
-          # v6 installs the toolchain directive (the Go that ships), not the go minimum
+          # v6 installs the toolchain directive if there is one, else the go line (the Go that ships)
           go-version-file: apps/callisto/go.mod
 
       - name: Build callisto
