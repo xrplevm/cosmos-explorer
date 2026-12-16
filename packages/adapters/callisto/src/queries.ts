@@ -296,8 +296,8 @@ export const VALIDATOR_DETAILS_QUERY = `
 `;
 
 export const PROPOSALS_QUERY = `
-  query Proposals($limit: Int = 20, $offset: Int = 0) {
-    proposals: proposal(limit: $limit, offset: $offset, order_by: { id: desc }) {
+  query Proposals($limit: Int = 20, $offset: Int = 0, $where: proposal_bool_exp = {}) {
+    proposals: proposal(where: $where, limit: $limit, offset: $offset, order_by: { id: desc }) {
       proposalId: id
       title
       description
@@ -311,9 +311,9 @@ export const PROPOSALS_QUERY = `
 `;
 
 export const ACTIVE_PROPOSALS_QUERY = `
-  query ActiveProposals($limit: Int = 5) {
+  query ActiveProposals($limit: Int = 5, $where: proposal_bool_exp = {}) {
     proposal(
-      where: { status: { _eq: "PROPOSAL_STATUS_VOTING_PERIOD" } }
+      where: { _and: [{ status: { _eq: "PROPOSAL_STATUS_VOTING_PERIOD" } }, $where] }
       order_by: { id: desc }
       limit: $limit
     ) {

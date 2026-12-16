@@ -22,6 +22,8 @@ export const ChainConfigSchema = z.object({
       evmExplorer: z.url().optional(),
       /** Base URL for the Cosmos RPC endpoint (e.g. `https://cosmos-rpc.testnet.xrplevm.org`). */
       cosmosRpc: z.url().optional(),
+      /** Base URL for the Cosmos REST (gRPC-gateway) API (e.g. `https://cosmos-api.testnet.xrplevm.org`). */
+      cosmosRest: z.url().optional(),
     }),
   }),
   price: z.object({
@@ -40,6 +42,23 @@ export const ChainConfigSchema = z.object({
       discord: z.url().optional(),
       website: z.url().optional(),
       issues: z.url().optional(),
+    })
+    .optional(),
+  governance: z
+    .object({
+      /**
+       * Accounts the team vouches for as proposal submitters. Their proposals
+       * show a verified badge; the others are hidden by default.
+       */
+      verifiedProposers: z
+        .array(
+          z.object({
+            address: z.string().toLowerCase(),
+            name: z.string(),
+            logoPath: z.string().optional(),
+          }),
+        )
+        .default([]),
     })
     .optional(),
   features: z.object({

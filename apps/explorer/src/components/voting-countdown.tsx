@@ -28,9 +28,13 @@ function pad(n: number) {
 export function VotingCountdown({
   endTime,
   startTime,
+  label = "Voting ends in",
+  endedLabel = "Voting ended",
 }: {
   endTime: string;
   startTime: string | null;
+  label?: string;
+  endedLabel?: string;
 }) {
   const [time, setTime] = useState<TimeLeft | null>(null);
 
@@ -44,7 +48,7 @@ export function VotingCountdown({
     return (
       <div className="space-y-1.5">
         <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
-          Voting ends in
+          {label}
         </p>
         <div className="h-5" />
       </div>
@@ -54,7 +58,7 @@ export function VotingCountdown({
   if (time.total <= 0) {
     return (
       <span className="text-xs font-medium text-muted-foreground">
-        Voting ended
+        {endedLabel}
       </span>
     );
   }
@@ -107,7 +111,7 @@ export function VotingCountdown({
   return (
     <div className="space-y-1.5">
       <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
-        Voting ends in
+        {label}
       </p>
 
       {/* Digit blocks */}

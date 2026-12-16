@@ -6,6 +6,7 @@ import {
   CallistoBlockService,
   CallistoChainStatsService,
   CallistoConsensusService,
+  CallistoFastUpgradeService,
   CallistoProposalService,
   CallistoTransactionService,
   CallistoValidatorService,
@@ -15,7 +16,9 @@ import type {
   IBlockService,
   IChainStatsService,
   IConsensusService,
+  FastUpgradeParams,
   GovParams,
+  IFastUpgradeService,
   IProposalService,
   ITransactionService,
   IValidatorService,
@@ -30,6 +33,7 @@ export interface Services {
   chainStatsService: IChainStatsService;
   proposalService: IProposalService;
   accountService: IAccountService;
+  fastUpgradeService: IFastUpgradeService;
 }
 
 import { getChainConfig } from "./config";
@@ -66,6 +70,11 @@ export const getServices = cache((): Services => {
     config.network.bech32Prefix,
     config.network.stakingToken.denom,
   );
+  const cosmosRest = config.network.endpoints.cosmosRest
+    ? createCosmosRpcClient({ baseUrl: config.network.endpoints.cosmosRest })
+    : undefined;
+
+  const fastUpgradeService = new CallistoFastUpgradeService(cosmosRest);
   const chainStatsService = new CallistoChainStatsService(
     fetcher,
     blockService,
@@ -80,6 +89,7 @@ export const getServices = cache((): Services => {
     chainStatsService,
     proposalService,
     accountService,
+    fastUpgradeService,
   };
 });
 
@@ -94,5 +104,18 @@ export const getCachedGovParams = unstable_cache(
     return proposalService.getGovParams();
   },
   ["gov-params"],
+  { revalidate: 60 },
+);
+
+/**
+ * x/fastupgrade params cached across requests (revalidates every 60s).
+ * `null` when the network does not run the module (node before v12).
+ */
+export const getCachedFastUpgradeParams = unstable_cache(
+  async (): Promise<FastUpgradeParams | null> => {
+    const { fastUpgradeService } = getServices();
+    return fastUpgradeService.getParams();
+  },
+  ["fast-upgrade-params"],
   { revalidate: 60 },
 );

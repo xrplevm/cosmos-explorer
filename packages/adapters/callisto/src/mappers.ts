@@ -632,6 +632,7 @@ function mapProposalSummaryRow(
     type: mapProposalType(proposal.content),
     submitTime: toUtcTimestamp(proposal.submitTime),
     votingEndTime: toUtcTimestamp(proposal.votingEndTime),
+    content: proposal.content ?? null,
   };
 }
 

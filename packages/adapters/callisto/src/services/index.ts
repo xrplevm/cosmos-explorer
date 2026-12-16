@@ -5,3 +5,4 @@ export { CallistoValidatorService } from './validator-service';
 export { CallistoChainStatsService } from './chain-stats-service';
 export { CallistoProposalService } from './proposal-service';
 export { CallistoAccountService } from './account-service';
+export { CallistoFastUpgradeService } from './fast-upgrade-service';

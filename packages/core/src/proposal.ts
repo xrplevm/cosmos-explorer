@@ -27,6 +27,8 @@ export interface ProposalSummary {
   type: string;
   submitTime: string | null;
   votingEndTime: string | null;
+  /** The proposal's messages as the chain stores them (JSON). */
+  content: unknown;
 }
 
 export interface ProposalTally {
@@ -39,7 +41,6 @@ export interface ProposalTally {
 
 export type ProposalDetail = ProposalSummary & {
   metadata: string | null;
-  content: unknown;
   depositEndTime: string | null;
   votingStartTime: string | null;
   tally: ProposalTally | null;
@@ -66,9 +67,16 @@ export interface GovParams {
   expeditedVotingPeriodSeconds: number;
 }
 
+export interface ProposalFilter {
+  /** Only proposals submitted by one of these accounts. */
+  proposers?: string[];
+}
+
 export interface IProposalService {
-  getProposals(params?: { limit?: number; offset?: number }): Promise<ProposalSummary[]>;
-  getActiveProposals(limit?: number): Promise<ProposalDetail[]>;
+  getProposals(
+    params?: { limit?: number; offset?: number } & ProposalFilter
+  ): Promise<ProposalSummary[]>;
+  getActiveProposals(limit?: number, filter?: ProposalFilter): Promise<ProposalDetail[]>;
   getProposalById(id: number): Promise<ProposalDetail | null>;
   getProposalVotes(
     proposalId: number,

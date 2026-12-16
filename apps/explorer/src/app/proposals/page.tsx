@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { Pagination } from "@cosmos-explorer/ui/pagination";
 import { PAGE_SIZE_OPTIONS } from "@cosmos-explorer/ui/pagination-constants";
+import { getFastUpgradeTimelockBlocks } from "@cosmos-explorer/core";
 import { ProposalList } from "@/components/proposal-list";
+import type { ProposalListRow } from "@/components/proposal-list";
 import { getServices } from "@/lib/services";
+import { getVerifiedProposers, loadFastUpgradeParams } from "@/lib/governance";
 import { buildPageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -29,20 +32,48 @@ export default async function ProposalsPage({
   const pageSize = (PAGE_SIZE_OPTIONS as readonly number[]).includes(rawSize) ? rawSize : DEFAULT_PAGE_SIZE;
   const offset = (currentPage - 1) * pageSize;
 
+  const verifiedProposers = getVerifiedProposers();
+  // Unverified proposals stay hidden unless asked for, so nobody votes on
+  // one by mistake. With no verified list configured, show everything.
+  const showUnverified = params.unverified === "show" || verifiedProposers.length === 0;
+
   const { proposalService } = getServices();
-  const proposals = await proposalService.getProposals({ limit: pageSize + 1, offset });
+  const [proposals, fastUpgradeParams] = await Promise.all([
+    proposalService.getProposals({
+      limit: pageSize + 1,
+      offset,
+      proposers: showUnverified ? undefined : verifiedProposers.map((p) => p.address),
+    }),
+    loadFastUpgradeParams(),
+  ]);
   const hasNextPage = proposals.length > pageSize;
-  const visibleProposals = hasNextPage ? proposals.slice(0, pageSize) : proposals;
+  // ProposalList runs in the browser: send each row without its messages,
+  // only whether it can take the fast path.
+  const rows = (hasNextPage ? proposals.slice(0, pageSize) : proposals).map(
+    (proposal): ProposalListRow => {
+      const { content: _content, ...row } = proposal;
+      return {
+        ...row,
+        fastUpgradeTimelockBlocks: getFastUpgradeTimelockBlocks(proposal, fastUpgradeParams),
+      };
+    },
+  );
 
   return (
     <div className="space-y-6">
-      <ProposalList proposals={visibleProposals} />
+      <ProposalList
+        proposals={rows}
+        verifiedProposers={verifiedProposers}
+        showUnverified={showUnverified}
+        canFilterUnverified={verifiedProposers.length > 0}
+      />
 
       <Pagination
         currentPage={currentPage}
         pageSize={pageSize}
         hasNextPage={hasNextPage}
         basePath="/proposals"
+        query={showUnverified && verifiedProposers.length > 0 ? { unverified: "show" } : undefined}
       />
     </div>
   );

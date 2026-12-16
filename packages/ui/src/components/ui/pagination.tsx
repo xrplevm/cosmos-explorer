@@ -11,6 +11,13 @@ interface PaginationProps {
   pageSize: number;
   hasNextPage: boolean;
   basePath: string;
+  /** Extra query parameters every page link keeps, e.g. a filter. */
+  query?: Record<string, string>;
+}
+
+function buildHref(basePath: string, page: number, size: number, query?: Record<string, string>) {
+  const params = new URLSearchParams({ ...query, page: String(page), pageSize: String(size) });
+  return `${basePath}?${params.toString()}`;
 }
 
 function PaginationLink({
@@ -49,9 +56,11 @@ function PaginationLink({
 function PageSizeSelect({
   currentPageSize,
   basePath,
+  query,
 }: {
   currentPageSize: number;
   basePath: string;
+  query?: Record<string, string>;
 }) {
   const router = useRouter();
 
@@ -61,7 +70,7 @@ function PageSizeSelect({
       <Select
         value={String(currentPageSize)}
         onValueChange={(value) => {
-          router.push(`${basePath}?page=1&pageSize=${value}`);
+          router.push(buildHref(basePath, 1, Number(value), query));
         }}
       >
         <SelectTrigger className="h-8 w-[70px] text-xs">
@@ -79,12 +88,12 @@ function PageSizeSelect({
   );
 }
 
-export function Pagination({ currentPage, pageSize, hasNextPage, basePath }: PaginationProps) {
-  const href = (page: number, size: number) => `${basePath}?page=${page}&pageSize=${size}`;
+export function Pagination({ currentPage, pageSize, hasNextPage, basePath, query }: PaginationProps) {
+  const href = (page: number, size: number) => buildHref(basePath, page, size, query);
 
   return (
     <nav className="flex items-center justify-between" aria-label="Pagination">
-      <PageSizeSelect currentPageSize={pageSize} basePath={basePath} />
+      <PageSizeSelect currentPageSize={pageSize} basePath={basePath} query={query} />
 
       <div className="flex items-center gap-1">
         <PaginationLink
