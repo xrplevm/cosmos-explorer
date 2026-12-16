@@ -4,3 +4,5 @@ dist
 .next
 .turbo
 *.tsbuildinfo
+go.work
+go.work.sum
