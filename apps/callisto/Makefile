@@ -78,9 +78,14 @@ lint:
 
 lint-fix:
 	@echo "--> Running linter"
-	@golangci-lint run --fix --out-format=tab --issues-exit-code=0
+	@golangci-lint run --fix --issues-exit-code=0
 
-.PHONY: lint lint-fix
+# Go's equivalent of the TypeScript packages' typecheck task (pnpm typecheck).
+typecheck:
+	@echo "--> Type-checking"
+	@go vet ./...
+
+.PHONY: lint lint-fix typecheck
 
 format:
 	find . -name '*.go' -type f -not -path "*.git*" -not -name '*.pb.go' -not -name '*_mocks.go' | xargs gofmt -w -s
@@ -102,6 +107,7 @@ update-config:
 		echo "Please specify a config file using CONFIG=<path> or use one of:"; \
 		echo "  make start-testnet        (uses configs/testnet-config.yaml)"; \
 		echo "  make start-mainnet        (uses configs/mainnet-config.yaml)"; \
+		echo "  make start-devnet         (uses configs/devnet-config.yaml)"; \
 		echo "  make start CONFIG=<path>  (uses your custom config)"; \
 		exit 1; \
 	fi
@@ -230,3 +236,11 @@ start-mainnet: start
 start-mainnet-clean: CONFIG=configs/mainnet-config.yaml
 start-mainnet-clean: start-clean
 .PHONY: start-mainnet-clean
+
+start-devnet: CONFIG=configs/devnet-config.yaml
+start-devnet: start
+.PHONY: start-devnet
+
+start-devnet-clean: CONFIG=configs/devnet-config.yaml
+start-devnet-clean: start-clean
+.PHONY: start-devnet-clean
