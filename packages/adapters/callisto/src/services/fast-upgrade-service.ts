@@ -21,25 +21,28 @@ export class CallistoFastUpgradeService implements IFastUpgradeService {
 
   async getParams(): Promise<FastUpgradeParams | null> {
     if (!this.cosmosRpc) return null;
-    try {
-      const [{ params }, nodeInfo] = await Promise.all([
-        this.cosmosRpc.getFastUpgradeParams(),
-        this.cosmosRpc.getNodeInfo(),
-      ]);
-      const version = nodeInfo.application_version?.version;
-      return {
-        enabled: params.enabled === true,
-        timelockBlocks: toInt(params.timelock_blocks) ?? 0,
-        postponeBlocks: toInt(params.postpone_blocks) ?? 0,
-        proposers: (params.proposers ?? []).map((address) => address.toLowerCase()),
-        allowPrereleases: params.allow_prereleases === true,
-        baseVersion: version ? `v${version.replace(/^v/, '')}` : null,
-      };
-    } catch (error) {
-      // Networks before node v12 do not serve the module's routes.
-      if (isNotFoundError(error)) return null;
-      throw error;
+    // Both in parallel, but only a missing params route means "no module":
+    // networks before node v12 do not serve it. A node_info failure is an
+    // error, raised once params are known to exist.
+    const [paramsResult, nodeInfoResult] = await Promise.allSettled([
+      this.cosmosRpc.getFastUpgradeParams(),
+      this.cosmosRpc.getNodeInfo(),
+    ]);
+    if (paramsResult.status === 'rejected') {
+      if (isNotFoundError(paramsResult.reason)) return null;
+      throw paramsResult.reason;
     }
+    if (nodeInfoResult.status === 'rejected') throw nodeInfoResult.reason;
+    const { params } = paramsResult.value;
+    const version = nodeInfoResult.value.application_version?.version;
+    return {
+      enabled: params.enabled === true,
+      timelockBlocks: toInt(params.timelock_blocks) ?? 0,
+      postponeBlocks: toInt(params.postpone_blocks) ?? 0,
+      proposers: (params.proposers ?? []).map((address) => address.toLowerCase()),
+      allowPrereleases: params.allow_prereleases === true,
+      baseVersion: version ? `v${version.replace(/^v/, '')}` : null,
+    };
   }
 
   async getTimer(): Promise<FastUpgradeTimer | null> {

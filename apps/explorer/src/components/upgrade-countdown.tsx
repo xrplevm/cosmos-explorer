@@ -3,7 +3,9 @@ import type { UpgradeSchedule } from "@/lib/governance";
 
 /**
  * Counts down to a pending upgrade in place of the voting countdown. The time
- * is an estimate from the average block time; the block height is exact.
+ * is an estimate from the average block time; the block height is exact. When
+ * the estimate runs out it reads "Due now", not "Upgrading": blocks can be
+ * slower, or the timer postponed or dropped, and only a reload rechecks.
  */
 export function UpgradeCountdown({ schedule }: { schedule: UpgradeSchedule }) {
   const label = schedule.phase === "timelock" ? "Applying in ≈" : "Upgrade in ≈";
@@ -20,7 +22,7 @@ export function UpgradeCountdown({ schedule }: { schedule: UpgradeSchedule }) {
           endTime={schedule.estimatedAt}
           startTime={null}
           label={label}
-          endedLabel="Upgrading"
+          endedLabel="Due now"
         />
       ) : (
         <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
