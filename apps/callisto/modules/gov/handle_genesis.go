@@ -59,6 +59,7 @@ func (m *Module) saveGenesisProposals(slice govtypesv1.Proposals, genDoc *tmtype
 			proposal.VotingStartTime,
 			proposal.VotingEndTime,
 			"",
+			proposal.Expedited,
 		)
 
 		tallyResults[index] = types.NewTallyResult(

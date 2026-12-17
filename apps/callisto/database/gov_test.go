@@ -115,6 +115,7 @@ func (suite *DbTestSuite) getProposalRow(id int) types.Proposal {
 		testutils.NewTimePointer(time.Date(2020, 1, 1, 02, 00, 00, 000, time.UTC)),
 		testutils.NewTimePointer(time.Date(2020, 1, 1, 03, 00, 00, 000, time.UTC)),
 		proposer.String(),
+		false,
 	)
 
 	err = suite.database.SaveProposals([]types.Proposal{proposal})
@@ -157,6 +158,7 @@ func (suite *DbTestSuite) TestBigDipperDb_SaveProposals() {
 			testutils.NewTimePointer(time.Date(2020, 1, 1, 02, 00, 00, 000, time.UTC)),
 			testutils.NewTimePointer(time.Date(2020, 1, 1, 03, 00, 00, 000, time.UTC)),
 			proposer1.String(),
+			false,
 		),
 		types.NewProposal(
 			2,
@@ -170,6 +172,7 @@ func (suite *DbTestSuite) TestBigDipperDb_SaveProposals() {
 			testutils.NewTimePointer(time.Date(2020, 1, 2, 02, 00, 00, 000, time.UTC)),
 			testutils.NewTimePointer(time.Date(2020, 1, 2, 03, 00, 00, 000, time.UTC)),
 			proposer2.String(),
+			true,
 		),
 	}
 
@@ -193,6 +196,7 @@ func (suite *DbTestSuite) TestBigDipperDb_SaveProposals() {
 			testutils.NewTimePointer(time.Date(2020, 1, 1, 03, 00, 00, 000, time.UTC)),
 			proposer1.String(),
 			govtypesv1.StatusDepositPeriod.String(),
+			false,
 		),
 		dbtypes.NewProposalRow(
 			2,
@@ -206,6 +210,7 @@ func (suite *DbTestSuite) TestBigDipperDb_SaveProposals() {
 			testutils.NewTimePointer(time.Date(2020, 1, 2, 03, 00, 00, 000, time.UTC)),
 			proposer2.String(),
 			govtypesv1.StatusPassed.String(),
+			true,
 		),
 	}
 	for i, expect := range expected {
@@ -243,6 +248,7 @@ func (suite *DbTestSuite) TestBigDipperDb_GetProposal() {
 		testutils.NewTimePointer(time.Date(2020, 1, 1, 02, 00, 00, 000, time.UTC)),
 		testutils.NewTimePointer(time.Date(2020, 1, 1, 03, 00, 00, 000, time.UTC)),
 		proposer.String(),
+		false,
 	)
 	input := []types.Proposal{proposal}
 
@@ -271,6 +277,7 @@ func (suite *DbTestSuite) TestBigDipperDb_GetOpenProposalsIds() {
 		testutils.NewTimePointer(time.Date(2020, 1, 2, 02, 00, 00, 000, time.UTC)),
 		testutils.NewTimePointer(time.Date(2020, 1, 2, 03, 00, 00, 000, time.UTC)),
 		proposer2.String(),
+		false,
 	)
 
 	input := []types.Proposal{
@@ -286,6 +293,7 @@ func (suite *DbTestSuite) TestBigDipperDb_GetOpenProposalsIds() {
 			testutils.NewTimePointer(time.Date(2020, 1, 1, 02, 00, 00, 000, time.UTC)),
 			testutils.NewTimePointer(time.Date(2020, 1, 1, 03, 00, 00, 000, time.UTC)),
 			proposer1.String(),
+			false,
 		),
 		types.NewProposal(
 			2,
@@ -299,6 +307,7 @@ func (suite *DbTestSuite) TestBigDipperDb_GetOpenProposalsIds() {
 			testutils.NewTimePointer(time.Date(2020, 1, 1, 02, 00, 00, 000, time.UTC)),
 			testutils.NewTimePointer(time.Date(2020, 1, 1, 03, 00, 00, 000, time.UTC)),
 			proposer1.String(),
+			false,
 		),
 		types.NewProposal(
 			3,
@@ -312,6 +321,7 @@ func (suite *DbTestSuite) TestBigDipperDb_GetOpenProposalsIds() {
 			testutils.NewTimePointer(time.Date(2020, 1, 2, 02, 00, 00, 000, time.UTC)),
 			testutils.NewTimePointer(time.Date(2020, 1, 2, 03, 00, 00, 000, time.UTC)),
 			proposer2.String(),
+			false,
 		),
 		types.NewProposal(
 			5,
@@ -325,6 +335,7 @@ func (suite *DbTestSuite) TestBigDipperDb_GetOpenProposalsIds() {
 			testutils.NewTimePointer(time.Date(2020, 1, 2, 02, 00, 00, 000, time.UTC)),
 			testutils.NewTimePointer(time.Date(2020, 1, 2, 03, 00, 00, 000, time.UTC)),
 			proposer2.String(),
+			false,
 		),
 		invalidProposal,
 	}
@@ -351,6 +362,7 @@ func (suite *DbTestSuite) TestBigDipperDb_UpdateProposal() {
 		govtypesv1.StatusPassed.String(),
 		timestamp1,
 		timestamp2,
+		true,
 	)
 
 	err = suite.database.UpdateProposal(update)
@@ -368,6 +380,7 @@ func (suite *DbTestSuite) TestBigDipperDb_UpdateProposal() {
 		timestamp2,
 		proposer.String(),
 		govtypesv1.StatusPassed.String(),
+		true,
 	)
 
 	var stored dbtypes.ProposalRow
@@ -380,7 +393,7 @@ func (suite *DbTestSuite) TestBigDipperDb_UpdateProposal() {
 func (suite *DbTestSuite) TestBigDipperDb_UpdateProposalWithContent() {
 	proposal := suite.getProposalRow(1)
 	votingEnd := testutils.NewTimePointer(time.Date(2020, 1, 1, 01, 00, 00, 000, time.UTC))
-	update := types.NewProposalUpdate(proposal.ID, govtypesv1.StatusPassed.String(), proposal.VotingStartTime, votingEnd)
+	update := types.NewProposalUpdate(proposal.ID, govtypesv1.StatusPassed.String(), proposal.VotingStartTime, votingEnd, true)
 
 	var stored dbtypes.ProposalRow
 	get := func() {
@@ -405,6 +418,7 @@ func (suite *DbTestSuite) TestBigDipperDb_UpdateProposalWithContent() {
 
 	get()
 	suite.Require().Equal(govtypesv1.StatusPassed.String(), stored.Status)
+	suite.Require().True(stored.Expedited)
 	suite.Require().True(votingEnd.Equal(stored.VotingEndTime.Time))
 	suite.Require().JSONEq(
 		`[{"@type": "/cosmos.upgrade.v1beta1.MsgSoftwareUpgrade", "authority": "cosmos10d07y265gmmuvt4z0w9aw880jnsr700j6zn9kn", "plan": {"name": "v12.1.0", "time": "0001-01-01T00:00:00Z", "height": "1150", "info": "", "upgraded_client_state": null}}]`,
@@ -1016,6 +1030,27 @@ func (suite *DbTestSuite) TestBigDipperDb_SaveSoftwareUpgradePlan() {
 	suite.Require().Equal(rows, []dbtypes.SoftwareUpgradePlanRow{
 		dbtypes.NewSoftwareUpgradePlanRow(1, planEdit3.Name, planEdit3.Height, planEdit3.Info, 11),
 	})
+}
+
+func (suite *DbTestSuite) TestBigDipperDb_SaveFastUpgradeEvents() {
+	// No proposal row: a block's events are handled before its transactions, and blocks
+	// are not always parsed in height order, so the event can come before the proposal.
+	events := []types.FastUpgradeEvent{
+		types.NewFastUpgradeEvent(1, "fastupgrade_started", 1150, "", 1000),
+		types.NewFastUpgradeEvent(1, "fastupgrade_dropped", 1150, "gov_tally_rejected", 1149),
+	}
+	suite.Require().NoError(suite.database.SaveFastUpgradeEvents(events))
+
+	// Parsing the same block again keeps one row per event
+	suite.Require().NoError(suite.database.SaveFastUpgradeEvents(events))
+
+	var rows []dbtypes.FastUpgradeEventRow
+	err := suite.database.Sqlx.Select(&rows, `SELECT * FROM fast_upgrade_event ORDER BY height`)
+	suite.Require().NoError(err)
+	suite.Require().Equal([]dbtypes.FastUpgradeEventRow{
+		{ProposalID: 1, Type: "fastupgrade_started", UpgradeHeight: 1150, Reason: "", Height: 1000},
+		{ProposalID: 1, Type: "fastupgrade_dropped", UpgradeHeight: 1150, Reason: "gov_tally_rejected", Height: 1149},
+	}, rows)
 }
 
 func (suite *DbTestSuite) TestBigDipperDb_DeleteSoftwareUpgradePlan() {

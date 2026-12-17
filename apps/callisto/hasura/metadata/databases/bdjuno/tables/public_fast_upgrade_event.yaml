@@ -1,0 +1,15 @@
+table:
+  name: fast_upgrade_event
+  schema: public
+select_permissions:
+- permission:
+    allow_aggregations: false
+    columns:
+    - proposal_id
+    - type
+    - upgrade_height
+    - reason
+    - height
+    filter: {}
+    limit: 100
+  role: anonymous

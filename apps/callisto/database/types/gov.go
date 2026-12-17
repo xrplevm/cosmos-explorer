@@ -27,6 +27,7 @@ type ProposalRow struct {
 	VotingEndTime   sql.NullTime `db:"voting_end_time"`
 	Proposer        string       `db:"proposer_address"`
 	Status          string       `db:"status"`
+	Expedited       bool         `db:"expedited"`
 }
 
 // NewProposalRow allows to easily create a new ProposalRow
@@ -42,6 +43,7 @@ func NewProposalRow(
 	votingEndTime *time.Time,
 	proposer string,
 	status string,
+	expedited bool,
 ) ProposalRow {
 	return ProposalRow{
 		ProposalID:      proposalID,
@@ -55,6 +57,7 @@ func NewProposalRow(
 		VotingStartTime: TimeToNullTime(votingStartTime),
 		VotingEndTime:   TimeToNullTime(votingEndTime),
 		Proposer:        proposer,
+		Expedited:       expedited,
 	}
 }
 
@@ -70,7 +73,8 @@ func (w ProposalRow) Equals(v ProposalRow) bool {
 		AreNullTimesEqual(w.VotingStartTime, v.VotingStartTime) &&
 		AreNullTimesEqual(w.VotingEndTime, v.VotingEndTime) &&
 		w.Proposer == v.Proposer &&
-		w.Status == v.Status
+		w.Status == v.Status &&
+		w.Expedited == v.Expedited
 }
 
 // TallyResultRow represents a single row inside the tally_result table

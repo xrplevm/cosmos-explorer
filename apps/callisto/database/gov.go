@@ -86,7 +86,7 @@ func (db *Db) SaveProposals(proposals []types.Proposal) error {
 	proposalsQuery := `
 INSERT INTO proposal(
 	id, title, description, metadata, content, proposer_address, status,
-    submit_time, deposit_end_time, voting_start_time, voting_end_time
+    submit_time, deposit_end_time, voting_start_time, voting_end_time, expedited
 ) VALUES`
 	var proposalsParams []interface{}
 
@@ -95,9 +95,9 @@ INSERT INTO proposal(
 		accounts = append(accounts, types.NewAccount(proposal.Proposer))
 
 		// Prepare the proposal query
-		vi := i * 11
-		proposalsQuery += fmt.Sprintf("($%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d),",
-			vi+1, vi+2, vi+3, vi+4, vi+5, vi+6, vi+7, vi+8, vi+9, vi+10, vi+11)
+		vi := i * 12
+		proposalsQuery += fmt.Sprintf("($%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d,$%d),",
+			vi+1, vi+2, vi+3, vi+4, vi+5, vi+6, vi+7, vi+8, vi+9, vi+10, vi+11, vi+12)
 
 		content, err := db.marshalProposalMessages(proposal.Messages)
 		if err != nil {
@@ -116,6 +116,7 @@ INSERT INTO proposal(
 			proposal.DepositEndTime,
 			proposal.VotingStartTime,
 			proposal.VotingEndTime,
+			proposal.Expedited,
 		)
 	}
 
@@ -137,7 +138,8 @@ ON CONFLICT (id) DO UPDATE
 		submit_time = excluded.submit_time,
 		deposit_end_time = excluded.deposit_end_time,
 		voting_start_time = excluded.voting_start_time,
-		voting_end_time = excluded.voting_end_time`
+		voting_end_time = excluded.voting_end_time,
+		expedited = excluded.expedited`
 	_, err = db.SQL.Exec(proposalsQuery, proposalsParams...)
 	if err != nil {
 		return fmt.Errorf("error while storing proposals: %s", err)
@@ -186,6 +188,7 @@ func (db *Db) GetProposal(id uint64) (types.Proposal, error) {
 		dbtypes.NullTimeToTime(row.VotingStartTime),
 		dbtypes.NullTimeToTime(row.VotingEndTime),
 		row.Proposer,
+		row.Expedited,
 	)
 	return proposal, nil
 }
@@ -212,11 +215,12 @@ func (db *Db) GetOpenProposalsIds(blockTime time.Time) ([]uint64, error) {
 
 // UpdateProposal updates a proposal stored inside the database
 func (db *Db) UpdateProposal(update types.ProposalUpdate) error {
-	query := `UPDATE proposal SET status = $1, voting_start_time = $2, voting_end_time = $3 where id = $4`
+	query := `UPDATE proposal SET status = $1, voting_start_time = $2, voting_end_time = $3, expedited = $4 where id = $5`
 	_, err := db.SQL.Exec(query,
 		update.Status,
 		update.VotingStartTime,
 		update.VotingEndTime,
+		update.Expedited,
 		update.ProposalID,
 	)
 	if err != nil {
@@ -235,8 +239,11 @@ func (db *Db) UpdateProposalWithContent(update types.ProposalUpdate, messages []
 		return err
 	}
 
-	query := `UPDATE proposal SET status = $1, voting_start_time = $2, voting_end_time = $3, content = $4 WHERE id = $5`
-	_, err = db.SQL.Exec(query, update.Status, update.VotingStartTime, update.VotingEndTime, content, update.ProposalID)
+	query := `
+UPDATE proposal SET status = $1, voting_start_time = $2, voting_end_time = $3, expedited = $4, content = $5
+WHERE id = $6`
+	_, err = db.SQL.Exec(query,
+		update.Status, update.VotingStartTime, update.VotingEndTime, update.Expedited, content, update.ProposalID)
 	if err != nil {
 		return fmt.Errorf("error while updating proposal %d: %s", update.ProposalID, err)
 	}
@@ -433,6 +440,24 @@ WHERE software_upgrade_plan.height <= excluded.height`
 		proposalID, plan.Name, plan.Height, plan.Info, height)
 	if err != nil {
 		return fmt.Errorf("error while storing software upgrade plan for proposal %d: %s", proposalID, err)
+	}
+
+	return nil
+}
+
+// SaveFastUpgradeEvents stores the given x/fastupgrade events. An event that is
+// already stored is left as it is, so a block can be parsed again.
+func (db *Db) SaveFastUpgradeEvents(events []types.FastUpgradeEvent) error {
+	stmt := `
+INSERT INTO fast_upgrade_event(proposal_id, type, upgrade_height, reason, height)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT ON CONSTRAINT unique_fast_upgrade_event DO NOTHING`
+
+	for _, event := range events {
+		_, err := db.SQL.Exec(stmt, event.ProposalID, event.Type, event.UpgradeHeight, event.Reason, event.Height)
+		if err != nil {
+			return fmt.Errorf("error while storing fast upgrade event for proposal %d: %s", event.ProposalID, err)
+		}
 	}
 
 	return nil

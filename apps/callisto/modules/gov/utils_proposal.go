@@ -60,6 +60,7 @@ func (m *Module) updateProposalStatus(proposal *govtypesv1.Proposal) error {
 		proposal.Status.String(),
 		proposal.VotingStartTime,
 		proposal.VotingEndTime,
+		proposal.Expedited,
 	)
 
 	// x/gov clears the messages of a proposal it fails as unsupported: keep the stored ones
@@ -121,6 +122,7 @@ func (m *Module) updateDeletedProposalStatus(id uint64) error {
 			types.ProposalStatusInvalid,
 			stored.VotingStartTime,
 			stored.VotingEndTime,
+			stored.Expedited,
 		),
 	)
 }

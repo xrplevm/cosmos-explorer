@@ -145,6 +145,7 @@ func (m *Module) handleSubmitProposalEvent(tx *juno.Transaction, proposer string
 		proposal.VotingStartTime,
 		proposal.VotingEndTime,
 		proposer,
+		proposal.Expedited,
 	)
 
 	err = m.db.SaveProposals([]types.Proposal{proposalObj})
