@@ -50,21 +50,6 @@ export async function loadFastUpgradeEvents(
   }
 }
 
-/**
- * Whether the proposal is expedited, or `false` when the indexer cannot be
- * read (an indexer before the flag was stored does not serve it). A failure
- * is logged and the page renders the proposal as a regular one.
- */
-export async function loadProposalExpedited(proposalId: number): Promise<boolean> {
-  try {
-    return await getServices().proposalService.getProposalExpedited(proposalId);
-  } catch (error) {
-    // eslint-disable-next-line no-console -- server log: the page renders without this data
-    console.error(`Failed to load the expedited flag of proposal ${proposalId}`, error);
-    return false;
-  }
-}
-
 export interface UpgradeSchedule {
   /**
    * `timelock`: the fast path's timer is running; votes can still change

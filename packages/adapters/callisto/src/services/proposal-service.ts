@@ -11,8 +11,8 @@ import {
 import { type Fetcher, type CosmosRpcClient } from '@cosmos-explorer/utils';
 
 import { mapProposalDetail, mapActiveProposals, mapProposals, mapProposalVotes, mapProposalEligibleVoters, toUtcTimestamp } from '../mappers';
-import { ACTIVE_PROPOSALS_QUERY, ACTIVE_PROPOSALS_DATA_QUERY, PROPOSAL_DETAILS_QUERY, PROPOSAL_DEPOSITS_QUERY, PROPOSAL_ELIGIBLE_VOTERS_QUERY, PROPOSAL_EXPEDITED_QUERY, PROPOSALS_QUERY, PROPOSAL_VOTES_QUERY, PROPOSAL_VOTES_FILTERED_QUERY } from '../queries';
-import type { ActiveProposalsResponse, ActiveProposalsDataResponse, ProposalDetailsResponse, ProposalDepositsResponse, ProposalEligibleVotersResponse, ProposalExpeditedResponse, ProposalVotesResponse, ProposalsResponse } from '../types';
+import { ACTIVE_PROPOSALS_QUERY, ACTIVE_PROPOSALS_DATA_QUERY, PROPOSAL_DETAILS_QUERY, PROPOSAL_DEPOSITS_QUERY, PROPOSAL_ELIGIBLE_VOTERS_QUERY, PROPOSALS_QUERY, PROPOSAL_VOTES_QUERY, PROPOSAL_VOTES_FILTERED_QUERY } from '../queries';
+import type { ActiveProposalsResponse, ActiveProposalsDataResponse, ProposalDetailsResponse, ProposalDepositsResponse, ProposalEligibleVotersResponse, ProposalVotesResponse, ProposalsResponse } from '../types';
 import { withResolvedAvatars } from './avatars';
 
 const FALLBACK_GOV_PARAMS: GovParams = {
@@ -111,18 +111,6 @@ export class CallistoProposalService implements IProposalService {
     });
 
     return mapProposalDetail(response, this.stakingDenom);
-  }
-
-  // Its own query, so the proposal pages keep working against an indexer
-  // that does not store the column yet.
-  async getProposalExpedited(id: number): Promise<boolean> {
-    const response = await this.fetcher.graphql<ProposalExpeditedResponse, { proposalId: number }>({
-      query: PROPOSAL_EXPEDITED_QUERY,
-      variables: { proposalId: id },
-      operationName: 'ProposalExpedited',
-    });
-
-    return response.proposal[0]?.expedited ?? false;
   }
 
   async getProposalDeposits(proposalId: number): Promise<ProposalDeposit[]> {

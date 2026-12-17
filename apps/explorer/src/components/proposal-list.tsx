@@ -146,12 +146,11 @@ export function ProposalList({
                           <CardTitle className="text-base truncate">{proposal.title}</CardTitle>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
-                          {proposal.fastUpgradeTimelockBlocks != null && (
-                            <ImmediateBadge timelockBlocks={proposal.fastUpgradeTimelockBlocks} />
-                          )}
-                          {proposal.fastUpgradedHeight != null && (
-                            <ImmediateBadge upgradedHeight={proposal.fastUpgradedHeight} />
-                          )}
+                          <ImmediateBadge
+                            timelockBlocks={proposal.fastUpgradeTimelockBlocks}
+                            upgradedHeight={proposal.fastUpgradedHeight}
+                            status={proposal.status}
+                          />
                           <StatusBadge status={toStatusLabel(proposal.status)} />
                         </div>
                       </div>

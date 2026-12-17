@@ -52,6 +52,18 @@ func TestFastUpgradeEventsFromEvents(t *testing.T) {
 			nil,
 			true,
 		},
+		{
+			"missing proposal id returns error",
+			[]abci.Event{{Type: "fastupgrade_started", Attributes: attrs("upgrade_height", "1150")}},
+			nil,
+			true,
+		},
+		{
+			"missing upgrade height returns error",
+			[]abci.Event{{Type: "fastupgrade_started", Attributes: attrs("proposal_id", "7")}},
+			nil,
+			true,
+		},
 	}
 
 	for _, test := range tests {

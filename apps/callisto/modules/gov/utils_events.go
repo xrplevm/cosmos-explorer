@@ -15,6 +15,7 @@ import (
 
 	"github.com/xrplevm/cosmos-explorer/apps/callisto/types"
 	eventsutil "github.com/xrplevm/cosmos-explorer/apps/callisto/utils/events"
+	juno "github.com/xrplevm/cosmos-explorer/packages/juno/types"
 )
 
 // FastUpgradeEventsFromEvents returns the events that x/fastupgrade emitted among the given
@@ -29,22 +30,28 @@ func FastUpgradeEventsFromEvents(events []abci.Event, height int64) ([]types.Fas
 			continue
 		}
 
-		var proposalID uint64
-		var upgradeHeight int64
+		proposalIDAttr, err := juno.FindAttributeByKey(event, fastupgradetypes.AttributeKeyProposalID)
+		if err != nil {
+			return nil, err
+		}
+		proposalID, err := strconv.ParseUint(proposalIDAttr.Value, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("error while parsing %s of %s event: %s", proposalIDAttr.Key, event.Type, err)
+		}
+
+		upgradeHeightAttr, err := juno.FindAttributeByKey(event, fastupgradetypes.AttributeKeyUpgradeHeight)
+		if err != nil {
+			return nil, err
+		}
+		upgradeHeight, err := strconv.ParseInt(upgradeHeightAttr.Value, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("error while parsing %s of %s event: %s", upgradeHeightAttr.Key, event.Type, err)
+		}
+
 		var reason string
-		var err error
-		for _, attr := range event.Attributes {
-			switch attr.Key {
-			case fastupgradetypes.AttributeKeyProposalID:
-				proposalID, err = strconv.ParseUint(attr.Value, 10, 64)
-			case fastupgradetypes.AttributeKeyUpgradeHeight:
-				upgradeHeight, err = strconv.ParseInt(attr.Value, 10, 64)
-			case fastupgradetypes.AttributeKeyReason:
-				reason = attr.Value
-			}
-			if err != nil {
-				return nil, fmt.Errorf("error while parsing %s of %s event: %s", attr.Key, event.Type, err)
-			}
+		reasonAttr, err := juno.FindAttributeByKey(event, fastupgradetypes.AttributeKeyReason)
+		if err == nil {
+			reason = reasonAttr.Value
 		}
 
 		fastUpgradeEvents = append(fastUpgradeEvents, types.NewFastUpgradeEvent(proposalID, event.Type, upgradeHeight, reason, height))

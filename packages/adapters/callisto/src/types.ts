@@ -220,20 +220,7 @@ export interface ProposalsResponse {
   }[];
 }
 
-export interface ProposalDetailsResponse {
-  proposal: {
-    proposalId: number;
-    title?: string | null;
-    description?: string | null;
-    proposer?: string | null;
-    status?: string | null;
-    submitTime?: string | null;
-    votingEndTime?: string | null;
-    depositEndTime?: string | null;
-    votingStartTime?: string | null;
-    metadata?: string | null;
-    content?: unknown;
-  }[];
+export interface ProposalDetailsResponse extends ActiveProposalsResponse {
   proposalTallyResult: {
     yes?: Scalar;
     no?: Scalar;
@@ -248,6 +235,7 @@ export interface ProposalDetailsResponse {
 export interface ActiveProposalsResponse {
   proposal: {
     proposalId: number;
+    expedited: boolean;
     title?: string | null;
     description?: string | null;
     proposer?: string | null;
@@ -273,10 +261,6 @@ export interface ActiveProposalsDataResponse {
     proposalId: number;
     bondedTokens?: Scalar | null;
   }[];
-}
-
-export interface ProposalExpeditedResponse {
-  proposal: { expedited: boolean }[];
 }
 
 export interface ProposalDepositsResponse {

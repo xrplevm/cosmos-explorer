@@ -338,6 +338,7 @@ export const ACTIVE_PROPOSALS_QUERY = `
       votingEndTime: voting_end_time
       votingStartTime: voting_start_time
       depositEndTime: deposit_end_time
+      expedited
       metadata
       content
     }
@@ -372,6 +373,7 @@ export const PROPOSAL_DETAILS_QUERY = `
       votingEndTime: voting_end_time
       depositEndTime: deposit_end_time
       votingStartTime: voting_start_time
+      expedited
       metadata
       content
     }
@@ -383,14 +385,6 @@ export const PROPOSAL_DETAILS_QUERY = `
     }
     stakingPool: proposal_staking_pool_snapshot(where: { proposal_id: { _eq: $proposalId } }) {
       bondedTokens: bonded_tokens
-    }
-  }
-`;
-
-export const PROPOSAL_EXPEDITED_QUERY = `
-  query ProposalExpedited($proposalId: Int!) {
-    proposal(where: { id: { _eq: $proposalId } }, limit: 1) {
-      expedited
     }
   }
 `;

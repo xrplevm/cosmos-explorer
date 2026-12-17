@@ -40,6 +40,7 @@ export interface ProposalTally {
 }
 
 export type ProposalDetail = ProposalSummary & {
+  expedited: boolean;
   metadata: string | null;
   depositEndTime: string | null;
   votingStartTime: string | null;
@@ -77,8 +78,6 @@ export interface IProposalService {
   ): Promise<ProposalSummary[]>;
   getActiveProposals(limit?: number, filter?: ProposalFilter): Promise<ProposalDetail[]>;
   getProposalById(id: number): Promise<ProposalDetail | null>;
-  /** Whether the chain holds the proposal as expedited (shorter vote, higher threshold). */
-  getProposalExpedited(id: number): Promise<boolean>;
   getProposalVotes(
     proposalId: number,
     params?: { limit?: number; offset?: number; option?: VoteOption | null }

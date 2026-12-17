@@ -90,17 +90,18 @@ export function ProposalVotingCard({
   return (
     <TooltipProvider>
       <Card className="h-full">
-        <CardHeader className="flex flex-row items-center gap-3">
+        <CardHeader className="flex flex-row items-center gap-3 space-y-0">
           <CardTitle>Voting</CardTitle>
           {isExpedited && (
             <span className="rounded-full bg-purple-500/15 px-2 py-0.5 text-xs font-semibold text-purple-400 border border-purple-500/30">
               Expedited
             </span>
           )}
-          {fastUpgradeTimelockBlocks != null && (
-            <ImmediateBadge timelockBlocks={fastUpgradeTimelockBlocks} />
-          )}
-          {fastUpgradedHeight != null && <ImmediateBadge upgradedHeight={fastUpgradedHeight} />}
+          <ImmediateBadge
+            timelockBlocks={fastUpgradeTimelockBlocks}
+            upgradedHeight={fastUpgradedHeight}
+            status={status}
+          />
           {upgradeSchedule != null ? (
             <div className="ml-auto">
               <UpgradeCountdown schedule={upgradeSchedule} />

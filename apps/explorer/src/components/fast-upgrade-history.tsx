@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { FastUpgradeEvent } from "@cosmos-explorer/core";
+import type { FastUpgradeEvent, ProposalStatus } from "@cosmos-explorer/core";
+import { describeEarlyClose } from "@/lib/fast-upgrade";
 
 /** The chain's `reason` of a dropped timer, in words. */
 const DROP_REASONS: Record<string, string> = {
@@ -13,10 +14,10 @@ const DROP_REASONS: Record<string, string> = {
   internal_error: "the chain hit an internal error",
 };
 
-function describe(event: FastUpgradeEvent): string {
+function describe(event: FastUpgradeEvent, status: ProposalStatus): string {
   switch (event.type) {
     case "started":
-      return `Applying at block ${event.upgradeHeight}`;
+      return `Timer started. Target block ${event.upgradeHeight}.`;
     case "postponed":
       return `Moved to block ${event.upgradeHeight}`;
     case "dropped": {
@@ -24,12 +25,18 @@ function describe(event: FastUpgradeEvent): string {
       return reason != null ? `Not applied: ${reason}` : "Not applied";
     }
     case "earlyClose":
-      return `Vote ended, upgrade at block ${event.upgradeHeight}`;
+      return describeEarlyClose(status, event.upgradeHeight);
   }
 }
 
 /** What x/fastupgrade did to a proposal, including the attempts it dropped. */
-export function FastUpgradeHistory({ events }: { events: FastUpgradeEvent[] }) {
+export function FastUpgradeHistory({
+  events,
+  status,
+}: {
+  events: FastUpgradeEvent[];
+  status: ProposalStatus;
+}) {
   if (events.length === 0) return null;
   return (
     <div className="mt-4 border-t pt-4">
@@ -37,7 +44,7 @@ export function FastUpgradeHistory({ events }: { events: FastUpgradeEvent[] }) {
       <ol className="mt-2 space-y-2">
         {events.map((event) => (
           <li key={`${event.height}-${event.type}`} className="text-sm">
-            <p>{describe(event)}</p>
+            <p>{describe(event, status)}</p>
             <Link
               href={`/blocks/${String(event.height)}`}
               className="text-xs text-muted-foreground hover:underline"

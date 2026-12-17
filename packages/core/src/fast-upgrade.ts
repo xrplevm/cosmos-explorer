@@ -46,7 +46,7 @@ export interface FastUpgradeEvent {
    * `started`: the tally passed and the timelock began.
    * `postponed`: the final check moved to a later height.
    * `dropped`: the timer ended without closing the vote.
-   * `earlyClose`: the vote closed early and the upgrade was scheduled.
+   * `earlyClose`: the vote closed early. Governance can still fail to schedule the upgrade.
    */
   type: FastUpgradeEventType;
   /** Block the chain emitted the event in. */

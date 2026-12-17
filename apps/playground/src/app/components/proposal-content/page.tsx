@@ -24,7 +24,7 @@ const variants = [
 
 export default function ProposalContentPage() {
   const [activeTab, setActiveTab] = useState<string>("softwareUpgrade");
-  const proposal = mockProposalDetails[activeTab as keyof typeof mockProposalDetails] as ProposalDetail;
+  const proposal: ProposalDetail = mockProposalDetails[activeTab as keyof typeof mockProposalDetails];
 
   return (
     <div className="space-y-8">

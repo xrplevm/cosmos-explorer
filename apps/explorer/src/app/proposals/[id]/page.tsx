@@ -21,7 +21,6 @@ import {
   getVerifiedProposers,
   loadFastUpgradeEvents,
   loadFastUpgradeParams,
-  loadProposalExpedited,
 } from "@/lib/governance";
 import {
   findVerifiedProposer,
@@ -74,12 +73,11 @@ export default async function ProposalDetailPage({
   const { id } = await params;
 
   const { proposalService } = getServices();
-  const [proposal, govParams, fastUpgradeParams, fastUpgradeEvents, isExpedited] = await Promise.all([
+  const [proposal, govParams, fastUpgradeParams, fastUpgradeEvents] = await Promise.all([
     proposalService.getProposalById(Number(id)),
     getCachedGovParams(),
     loadFastUpgradeParams(),
     loadFastUpgradeEvents([Number(id)]),
-    loadProposalExpedited(Number(id)),
   ]);
 
   if (proposal == null) {
@@ -93,7 +91,7 @@ export default async function ProposalDetailPage({
   const fastUpgradedHeight =
     fastUpgradeEvents.find((event) => event.type === "earlyClose")?.upgradeHeight ?? null;
 
-  const metrics = computeVotingMetrics(proposal.tally, govParams, isExpedited);
+  const metrics = computeVotingMetrics(proposal.tally, govParams, proposal.expedited);
 
   return (
     <div className="space-y-6">
@@ -156,7 +154,7 @@ export default async function ProposalDetailPage({
             </CardHeader>
             <CardContent>
               <ProposalTimeline proposal={proposal} />
-              <FastUpgradeHistory events={fastUpgradeEvents} />
+              <FastUpgradeHistory events={fastUpgradeEvents} status={proposal.status} />
             </CardContent>
           </Card>
         </div>
