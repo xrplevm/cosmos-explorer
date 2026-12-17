@@ -295,6 +295,18 @@ export const VALIDATOR_DETAILS_QUERY = `
   }
 `;
 
+export const FAST_UPGRADE_EVENTS_QUERY = `
+  query FastUpgradeEvents($where: fast_upgrade_event_bool_exp!) {
+    fast_upgrade_event(where: $where, order_by: { height: desc }) {
+      proposalId: proposal_id
+      type
+      upgradeHeight: upgrade_height
+      reason
+      height
+    }
+  }
+`;
+
 export const PROPOSALS_QUERY = `
   query Proposals($limit: Int = 20, $offset: Int = 0, $where: proposal_bool_exp = {}) {
     proposals: proposal(where: $where, limit: $limit, offset: $offset, order_by: { id: desc }) {
@@ -371,6 +383,14 @@ export const PROPOSAL_DETAILS_QUERY = `
     }
     stakingPool: proposal_staking_pool_snapshot(where: { proposal_id: { _eq: $proposalId } }) {
       bondedTokens: bonded_tokens
+    }
+  }
+`;
+
+export const PROPOSAL_EXPEDITED_QUERY = `
+  query ProposalExpedited($proposalId: Int!) {
+    proposal(where: { id: { _eq: $proposalId } }, limit: 1) {
+      expedited
     }
   }
 `;

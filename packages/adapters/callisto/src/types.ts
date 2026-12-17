@@ -197,6 +197,16 @@ export interface ValidatorDetailsResponse {
   }[];
 }
 
+export interface FastUpgradeEventsResponse {
+  fast_upgrade_event: {
+    proposalId: number;
+    type: string;
+    upgradeHeight: Scalar;
+    reason: string;
+    height: Scalar;
+  }[];
+}
+
 export interface ProposalsResponse {
   proposals: {
     proposalId: number;
@@ -263,6 +273,10 @@ export interface ActiveProposalsDataResponse {
     proposalId: number;
     bondedTokens?: Scalar | null;
   }[];
+}
+
+export interface ProposalExpeditedResponse {
+  proposal: { expedited: boolean }[];
 }
 
 export interface ProposalDepositsResponse {

@@ -64,7 +64,6 @@ export interface GovParams {
   threshold: number;
   vetoThreshold: number;
   expeditedThreshold: number;
-  expeditedVotingPeriodSeconds: number;
 }
 
 export interface ProposalFilter {
@@ -78,6 +77,8 @@ export interface IProposalService {
   ): Promise<ProposalSummary[]>;
   getActiveProposals(limit?: number, filter?: ProposalFilter): Promise<ProposalDetail[]>;
   getProposalById(id: number): Promise<ProposalDetail | null>;
+  /** Whether the chain holds the proposal as expedited (shorter vote, higher threshold). */
+  getProposalExpedited(id: number): Promise<boolean>;
   getProposalVotes(
     proposalId: number,
     params?: { limit?: number; offset?: number; option?: VoteOption | null }

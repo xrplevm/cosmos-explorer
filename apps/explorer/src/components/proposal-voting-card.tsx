@@ -53,6 +53,8 @@ interface ProposalVotingCardProps {
   votingEndTime: string | null;
   /** Timelock blocks when the proposal can take the fast-upgrade path. */
   fastUpgradeTimelockBlocks: number | null;
+  /** The upgrade height when the fast path closed the vote early. */
+  fastUpgradedHeight: number | null;
   upgradeSchedule: UpgradeSchedule | null;
 }
 
@@ -63,6 +65,7 @@ export function ProposalVotingCard({
   votingStartTime,
   votingEndTime,
   fastUpgradeTimelockBlocks,
+  fastUpgradedHeight,
   upgradeSchedule,
 }: ProposalVotingCardProps) {
   const {
@@ -97,6 +100,7 @@ export function ProposalVotingCard({
           {fastUpgradeTimelockBlocks != null && (
             <ImmediateBadge timelockBlocks={fastUpgradeTimelockBlocks} />
           )}
+          {fastUpgradedHeight != null && <ImmediateBadge upgradedHeight={fastUpgradedHeight} />}
           {upgradeSchedule != null ? (
             <div className="ml-auto">
               <UpgradeCountdown schedule={upgradeSchedule} />

@@ -8,6 +8,7 @@ import {
   getUpgradeSchedule,
   getVerifiedProposers,
   loadFastUpgradeParams,
+  loadProposalExpedited,
 } from "@/lib/governance";
 import type { UpgradeSchedule } from "@/lib/governance";
 import { ImmediateBadge } from "@/components/proposal-badges";
@@ -183,8 +184,7 @@ export async function ActiveProposalsWidget() {
   const metrics = computeVotingMetrics(
     featured.tally,
     govParams,
-    featured.votingStartTime,
-    featured.votingEndTime,
+    await loadProposalExpedited(featured.id),
   );
   const upgradeSchedule = await getUpgradeSchedule(featured);
   const fastUpgradeTimelockBlocks = getFastUpgradeTimelockBlocks(featured, fastUpgradeParams);

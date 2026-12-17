@@ -30,6 +30,8 @@ import type { VerifiedProposer } from "@/lib/governance";
 export type ProposalListRow = Omit<ProposalSummary, "content"> & {
   /** Timelock blocks when the proposal can take the fast-upgrade path. */
   fastUpgradeTimelockBlocks: number | null;
+  /** The upgrade height when the fast path closed the proposal's vote early. */
+  fastUpgradedHeight: number | null;
 };
 
 function toStatusLabel(status: ProposalStatus): string {
@@ -146,6 +148,9 @@ export function ProposalList({
                         <div className="flex shrink-0 items-center gap-2">
                           {proposal.fastUpgradeTimelockBlocks != null && (
                             <ImmediateBadge timelockBlocks={proposal.fastUpgradeTimelockBlocks} />
+                          )}
+                          {proposal.fastUpgradedHeight != null && (
+                            <ImmediateBadge upgradedHeight={proposal.fastUpgradedHeight} />
                           )}
                           <StatusBadge status={toStatusLabel(proposal.status)} />
                         </div>

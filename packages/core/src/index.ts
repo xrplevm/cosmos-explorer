@@ -45,6 +45,8 @@ export {
   type IProposalService,
 } from './proposal';
 export {
+  type FastUpgradeEvent,
+  type FastUpgradeEventType,
   type FastUpgradeParams,
   type FastUpgradeTimer,
   type ScheduledUpgradePlan,

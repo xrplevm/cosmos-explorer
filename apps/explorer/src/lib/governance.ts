@@ -1,5 +1,10 @@
 import { getSingleUpgradePlan } from "@cosmos-explorer/core";
-import type { FastUpgradeParams, ProposalSummary } from "@cosmos-explorer/core";
+import type {
+  FastUpgradeEvent,
+  FastUpgradeEventType,
+  FastUpgradeParams,
+  ProposalSummary,
+} from "@cosmos-explorer/core";
 import type { ChainConfig } from "@cosmos-explorer/config";
 import { getChainConfig } from "./config";
 import { getCachedFastUpgradeParams, getServices } from "./services";
@@ -23,6 +28,40 @@ export async function loadFastUpgradeParams(): Promise<FastUpgradeParams | null>
     // eslint-disable-next-line no-console -- server log: the page renders without this data
     console.error("Failed to load fastupgrade params", error);
     return null;
+  }
+}
+
+/**
+ * What x/fastupgrade did to the given proposals, oldest first, or nothing
+ * when the indexer cannot be read (an indexer before the events were stored
+ * does not serve them). Like the params, a failure is logged and the page
+ * renders without the fast-upgrade history.
+ */
+export async function loadFastUpgradeEvents(
+  proposalIds: number[],
+  type?: FastUpgradeEventType,
+): Promise<FastUpgradeEvent[]> {
+  try {
+    return await getServices().fastUpgradeService.getEvents(proposalIds, type);
+  } catch (error) {
+    // eslint-disable-next-line no-console -- server log: the page renders without this data
+    console.error("Failed to load fastupgrade events", error);
+    return [];
+  }
+}
+
+/**
+ * Whether the proposal is expedited, or `false` when the indexer cannot be
+ * read (an indexer before the flag was stored does not serve it). A failure
+ * is logged and the page renders the proposal as a regular one.
+ */
+export async function loadProposalExpedited(proposalId: number): Promise<boolean> {
+  try {
+    return await getServices().proposalService.getProposalExpedited(proposalId);
+  } catch (error) {
+    // eslint-disable-next-line no-console -- server log: the page renders without this data
+    console.error(`Failed to load the expedited flag of proposal ${proposalId}`, error);
+    return false;
   }
 }
 

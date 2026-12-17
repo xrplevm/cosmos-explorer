@@ -10,17 +10,24 @@ export function findVerifiedProposer(
   return verifiedProposers.find((p) => p.address === address) ?? null;
 }
 
-/** A proposal that x/fastupgrade applies as soon as gov's tally passes. */
+/**
+ * A proposal that x/fastupgrade applies as soon as gov's tally passes
+ * (`timelockBlocks`), or one whose vote it already closed early to run the
+ * upgrade (`upgradedHeight`).
+ */
 export function ImmediateBadge({
-  timelockBlocks,
   size = "md",
-}: {
-  timelockBlocks: number;
+  ...state
+}: ({ timelockBlocks: number } | { upgradedHeight: number }) & {
   size?: "sm" | "md";
 }) {
   return (
     <span
-      title={`Fast upgrade: once enough validators vote Yes, the upgrade runs ${timelockBlocks} blocks later instead of waiting for the end of the vote.`}
+      title={
+        "upgradedHeight" in state
+          ? `Fast upgrade: enough validators voted Yes, so the vote closed before its deadline and the upgrade was set to block ${state.upgradedHeight}.`
+          : `Fast upgrade: once enough validators vote Yes, the upgrade runs ${state.timelockBlocks} blocks later instead of waiting for the end of the vote.`
+      }
       className={`inline-flex items-center gap-0.5 rounded-full border border-sky-500/30 bg-sky-500/15 font-semibold text-sky-400 ${
         size === "sm" ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-0.5 text-xs"
       }`}

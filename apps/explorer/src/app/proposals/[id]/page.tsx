@@ -12,13 +12,16 @@ import { ProposalVotesCard, ProposalVotesCardSkeleton } from "@/components/propo
 import { ProposalVotesErrorBoundary } from "@/components/proposal-votes-error-boundary";
 import { ProposalDepositsCard, ProposalDepositsCardSkeleton } from "@/components/proposal-deposits-card";
 import { ProposalTimeline } from "@/components/proposal-timeline";
+import { FastUpgradeHistory } from "@/components/fast-upgrade-history";
 import { ProposalVotingCard } from "@/components/proposal-voting-card";
 import { ProposalDetailsCard } from "@/components/proposal-details-card";
 import { computeVotingMetrics } from "@/lib/proposal-voting";
 import {
   getUpgradeSchedule,
   getVerifiedProposers,
+  loadFastUpgradeEvents,
   loadFastUpgradeParams,
+  loadProposalExpedited,
 } from "@/lib/governance";
 import {
   findVerifiedProposer,
@@ -71,10 +74,12 @@ export default async function ProposalDetailPage({
   const { id } = await params;
 
   const { proposalService } = getServices();
-  const [proposal, govParams, fastUpgradeParams] = await Promise.all([
+  const [proposal, govParams, fastUpgradeParams, fastUpgradeEvents, isExpedited] = await Promise.all([
     proposalService.getProposalById(Number(id)),
     getCachedGovParams(),
     loadFastUpgradeParams(),
+    loadFastUpgradeEvents([Number(id)]),
+    loadProposalExpedited(Number(id)),
   ]);
 
   if (proposal == null) {
@@ -85,13 +90,10 @@ export default async function ProposalDetailPage({
   const verifiedProposers = getVerifiedProposers();
   const verifiedProposer = findVerifiedProposer(proposal.proposer, verifiedProposers);
   const fastUpgradeTimelockBlocks = getFastUpgradeTimelockBlocks(proposal, fastUpgradeParams);
+  const fastUpgradedHeight =
+    fastUpgradeEvents.find((event) => event.type === "earlyClose")?.upgradeHeight ?? null;
 
-  const metrics = computeVotingMetrics(
-    proposal.tally,
-    govParams,
-    proposal.votingStartTime,
-    proposal.votingEndTime,
-  );
+  const metrics = computeVotingMetrics(proposal.tally, govParams, isExpedited);
 
   return (
     <div className="space-y-6">
@@ -143,6 +145,7 @@ export default async function ProposalDetailPage({
             votingStartTime={proposal.votingStartTime}
             votingEndTime={proposal.votingEndTime}
             fastUpgradeTimelockBlocks={fastUpgradeTimelockBlocks}
+            fastUpgradedHeight={fastUpgradedHeight}
             upgradeSchedule={upgradeSchedule}
           />
         </div>
@@ -153,6 +156,7 @@ export default async function ProposalDetailPage({
             </CardHeader>
             <CardContent>
               <ProposalTimeline proposal={proposal} />
+              <FastUpgradeHistory events={fastUpgradeEvents} />
             </CardContent>
           </Card>
         </div>

@@ -5,7 +5,11 @@ import { getFastUpgradeTimelockBlocks } from "@cosmos-explorer/core";
 import { ProposalList } from "@/components/proposal-list";
 import type { ProposalListRow } from "@/components/proposal-list";
 import { getServices } from "@/lib/services";
-import { getVerifiedProposers, loadFastUpgradeParams } from "@/lib/governance";
+import {
+  getVerifiedProposers,
+  loadFastUpgradeEvents,
+  loadFastUpgradeParams,
+} from "@/lib/governance";
 import { buildPageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -47,17 +51,24 @@ export default async function ProposalsPage({
     loadFastUpgradeParams(),
   ]);
   const hasNextPage = proposals.length > pageSize;
-  // ProposalList runs in the browser: send each row without its messages,
-  // only whether it can take the fast path.
-  const rows = (hasNextPage ? proposals.slice(0, pageSize) : proposals).map(
-    (proposal): ProposalListRow => {
-      const { content: _content, ...row } = proposal;
-      return {
-        ...row,
-        fastUpgradeTimelockBlocks: getFastUpgradeTimelockBlocks(proposal, fastUpgradeParams),
-      };
-    },
+  const pageProposals = hasNextPage ? proposals.slice(0, pageSize) : proposals;
+  const earlyCloses = await loadFastUpgradeEvents(
+    pageProposals.map((proposal) => proposal.id),
+    "earlyClose",
   );
+  const fastUpgradedHeights = new Map(
+    earlyCloses.map((event) => [event.proposalId, event.upgradeHeight]),
+  );
+  // ProposalList runs in the browser: send each row without its messages,
+  // only whether it can take the fast path and whether it took it.
+  const rows = pageProposals.map((proposal): ProposalListRow => {
+    const { content: _content, ...row } = proposal;
+    return {
+      ...row,
+      fastUpgradeTimelockBlocks: getFastUpgradeTimelockBlocks(proposal, fastUpgradeParams),
+      fastUpgradedHeight: fastUpgradedHeights.get(proposal.id) ?? null,
+    };
+  });
 
   return (
     <div className="space-y-6">
