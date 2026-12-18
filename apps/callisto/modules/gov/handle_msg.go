@@ -84,7 +84,8 @@ func (m *Module) handleSubmitProposalEvent(tx *juno.Transaction, proposer string
 	}
 
 	// Get the proposal
-	proposal, err := m.source.Proposal(tx.Height, proposalID)
+	height := tx.Height
+	proposal, err := m.source.Proposal(height, proposalID)
 	if err != nil {
 		if strings.Contains(err.Error(), codes.NotFound.String()) {
 			// query the proposal details using the latest height stored in db
@@ -93,7 +94,8 @@ func (m *Module) handleSubmitProposalEvent(tx *juno.Transaction, proposer string
 			if err != nil {
 				return fmt.Errorf("error while getting latest block height: %s", err)
 			}
-			proposal, err = m.source.Proposal(block.Height, proposalID)
+			height = block.Height
+			proposal, err = m.source.Proposal(height, proposalID)
 			if err != nil {
 				return fmt.Errorf("error while getting proposal: %s", err)
 			}
@@ -146,6 +148,7 @@ func (m *Module) handleSubmitProposalEvent(tx *juno.Transaction, proposer string
 		proposal.VotingEndTime,
 		proposer,
 		proposal.Expedited,
+		height,
 	)
 
 	err = m.db.SaveProposals([]types.Proposal{proposalObj})

@@ -19,7 +19,8 @@ CREATE TABLE proposal
     voting_end_time   TIMESTAMP,
     proposer_address  TEXT      NOT NULL REFERENCES account (address),
     status            TEXT,
-    expedited         BOOLEAN   NOT NULL DEFAULT FALSE
+    expedited         BOOLEAN   NOT NULL DEFAULT FALSE,
+    height            BIGINT    NOT NULL
 );
 CREATE INDEX proposal_proposer_address_index ON proposal (proposer_address);
 

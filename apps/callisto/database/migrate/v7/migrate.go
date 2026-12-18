@@ -2,13 +2,13 @@ package v7
 
 import "fmt"
 
-// Migrate adds the `expedited` column to proposal and the fast_upgrade_event
-// table, so the indexer can store whether a proposal is expedited and what
-// x/fastupgrade did to it. Idempotent — safe to re-run.
+// Migrate adds fast_upgrade_event and initializes proposal.expedited and height
+// at the last indexed block. Older schemas did not record the last proposal update.
 func (db *Migrator) Migrate() error {
 	stmt := `
 ALTER TABLE proposal
-ADD COLUMN IF NOT EXISTS expedited BOOLEAN NOT NULL DEFAULT FALSE;
+ADD COLUMN IF NOT EXISTS expedited BOOLEAN NOT NULL DEFAULT FALSE,
+ADD COLUMN IF NOT EXISTS height BIGINT;
 
 CREATE TABLE IF NOT EXISTS fast_upgrade_event
 (
@@ -21,8 +21,30 @@ CREATE TABLE IF NOT EXISTS fast_upgrade_event
 );
 CREATE INDEX IF NOT EXISTS fast_upgrade_event_height_index ON fast_upgrade_event (height);`
 
-	if _, err := db.SQL.Exec(stmt); err != nil {
-		return fmt.Errorf("error while adding expedited column and fast_upgrade_event table: %s", err)
+	tx, err := db.SQL.Beginx()
+	if err != nil {
+		return err
 	}
-	return nil
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(stmt); err != nil {
+		return fmt.Errorf("adding proposal columns and fast_upgrade_event table: %w", err)
+	}
+
+	if _, err := tx.Exec(`UPDATE proposal SET height = $1 WHERE height IS NULL`, db.height); err != nil {
+		return fmt.Errorf("initializing proposal heights: %w", err)
+	}
+	if _, err := tx.Exec(`ALTER TABLE proposal ALTER COLUMN height SET NOT NULL`); err != nil {
+		return fmt.Errorf("requiring proposal heights: %w", err)
+	}
+
+	for id, expedited := range db.expedited {
+		_, err := tx.Exec(`
+UPDATE proposal SET expedited = $1, height = $3
+WHERE id = $2 AND height <= $3 AND expedited <> $1`, expedited, id, db.height)
+		if err != nil {
+			return fmt.Errorf("updating expedited flag for proposal %d: %w", id, err)
+		}
+	}
+	return tx.Commit()
 }

@@ -32,13 +32,13 @@ func (m *Module) UpdateProposalStatus(height int64, id uint64) error {
 		// Check if proposal exist on the chain
 		if strings.Contains(err.Error(), codes.NotFound.String()) && strings.Contains(err.Error(), "doesn't exist") {
 			// Handle case when a proposal is deleted from the chain (did not pass deposit period)
-			return m.updateDeletedProposalStatus(id)
+			return m.updateDeletedProposalStatus(height, id)
 		}
 
 		return fmt.Errorf("error while getting proposal: %s", err)
 	}
 
-	err = m.updateProposalStatus(proposal)
+	err = m.updateProposalStatus(height, proposal)
 	if err != nil {
 		return fmt.Errorf("error while updating proposal status: %s", err)
 	}
@@ -54,13 +54,14 @@ func (m *Module) UpdateProposalStatus(height int64, id uint64) error {
 // updateProposalStatus updates given proposal status, and its messages: the chain can
 // rewrite them after submission (x/fastupgrade sets the upgrade plan height when it
 // closes a vote early), so the stored content follows the chain's copy.
-func (m *Module) updateProposalStatus(proposal *govtypesv1.Proposal) error {
+func (m *Module) updateProposalStatus(height int64, proposal *govtypesv1.Proposal) error {
 	update := types.NewProposalUpdate(
 		proposal.Id,
 		proposal.Status.String(),
 		proposal.VotingStartTime,
 		proposal.VotingEndTime,
 		proposal.Expedited,
+		height,
 	)
 
 	// x/gov clears the messages of a proposal it fails as unsupported: keep the stored ones
@@ -110,7 +111,7 @@ func (m *Module) UpdateProposalStakingPoolSnapshot(height int64, proposalID uint
 
 // updateDeletedProposalStatus updates the proposal having the given id by setting its status
 // to the one that represents a deleted proposal
-func (m *Module) updateDeletedProposalStatus(id uint64) error {
+func (m *Module) updateDeletedProposalStatus(height int64, id uint64) error {
 	stored, err := m.db.GetProposal(id)
 	if err != nil {
 		return err
@@ -123,6 +124,7 @@ func (m *Module) updateDeletedProposalStatus(id uint64) error {
 			stored.VotingStartTime,
 			stored.VotingEndTime,
 			stored.Expedited,
+			height,
 		),
 	)
 }

@@ -43,6 +43,7 @@ type Proposal struct {
 	VotingEndTime   *time.Time
 	Proposer        string
 	Expedited       bool
+	Height          int64
 }
 
 // NewProposal return a new Proposal instance
@@ -59,6 +60,7 @@ func NewProposal(
 	votingEndTime *time.Time,
 	proposer string,
 	expedited bool,
+	height int64,
 ) Proposal {
 	return Proposal{
 		ID:              proposalID,
@@ -73,6 +75,7 @@ func NewProposal(
 		VotingEndTime:   votingEndTime,
 		Proposer:        proposer,
 		Expedited:       expedited,
+		Height:          height,
 	}
 }
 
@@ -84,11 +87,12 @@ type ProposalUpdate struct {
 	VotingStartTime *time.Time
 	VotingEndTime   *time.Time
 	Expedited       bool
+	Height          int64
 }
 
 // NewProposalUpdate allows to build a new ProposalUpdate instance
 func NewProposalUpdate(
-	proposalID uint64, status string, votingStartTime, votingEndTime *time.Time, expedited bool,
+	proposalID uint64, status string, votingStartTime, votingEndTime *time.Time, expedited bool, height int64,
 ) ProposalUpdate {
 	return ProposalUpdate{
 		ProposalID:      proposalID,
@@ -96,6 +100,7 @@ func NewProposalUpdate(
 		VotingStartTime: votingStartTime,
 		VotingEndTime:   votingEndTime,
 		Expedited:       expedited,
+		Height:          height,
 	}
 }
 
