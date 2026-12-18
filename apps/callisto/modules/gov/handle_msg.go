@@ -99,6 +99,10 @@ func (m *Module) handleSubmitProposalEvent(tx *juno.Transaction, proposer string
 			if err != nil {
 				return fmt.Errorf("error while getting proposal: %s", err)
 			}
+			if types.VotingClosed(proposal.Status) {
+				// A tip query cannot tell which block closed the vote.
+				height = 0
+			}
 		} else {
 			return fmt.Errorf("error while getting proposal: %s", err)
 		}
@@ -210,6 +214,5 @@ func (m *Module) handleVoteEvent(tx *juno.Transaction, voter string, events sdk.
 		}
 	}
 
-	// update tally result for given proposal
-	return m.UpdateProposalTallyResult(proposalID, tx.Height)
+	return nil
 }

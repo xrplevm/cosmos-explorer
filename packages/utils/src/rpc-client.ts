@@ -1,6 +1,6 @@
 import { AppErrorCode } from '@cosmos-explorer/core';
 
-import { createAppError, networkError, rateLimit, upstreamError } from './errors';
+import { createAppError, isAppError, networkError, rateLimit, upstreamError } from './errors';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -21,6 +21,15 @@ export interface RpcClientOptions {
   headers?: Record<string, string>;
 }
 
+export interface RpcGetPolicy {
+  /** Requests with the same URL and headers share one response and retry budget. */
+  headers: Record<string, string>;
+  /** Return an error message to reject a successful response without retrying. */
+  validateResponse: (headers: Headers) => string | undefined;
+  /** Identify permanent failures even when the HTTP status is transient. */
+  isPermanentError: (text: string) => boolean;
+}
+
 interface QueuedRequest {
   execute: () => Promise<void>;
 }
@@ -31,6 +40,10 @@ const DEFAULT_RETRY_BASE_MS = 500;
 const DEFAULT_MAX_CONCURRENT = 6;
 
 const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504]);
+
+function permanentUpstreamError(message: string) {
+  return Object.assign(upstreamError(message), { retryable: false });
+}
 
 // ─── RpcClient ───────────────────────────────────────────────────────────────
 
@@ -58,10 +71,12 @@ export class RpcClient {
   }
 
   /** GET request with in-flight deduplication. */
-  async get<T>(path: string): Promise<T> {
+  async get<T>(path: string, policy?: RpcGetPolicy): Promise<T> {
     const url = this.resolveUrl(path);
-    const key = `GET:${url}`;
-    return this.dedup(key, () => this.executeWithRetry(() => this.doFetch<T>(url, 'GET')));
+    const key = policy ? JSON.stringify([url, policy.headers]) : url;
+    return this.dedup(key, () =>
+      this.executeWithRetry(() => this.doFetch<T>(url, 'GET', undefined, policy)),
+    );
   }
 
   /** POST request (respects concurrency limits). */
@@ -132,9 +147,9 @@ export class RpcClient {
       } catch (error) {
         lastError = error;
         const isRetryable =
-          error instanceof Error &&
-          'statusCode' in error &&
-          RETRYABLE_STATUS_CODES.has((error as { statusCode: number }).statusCode);
+          isAppError(error) &&
+          !('retryable' in error && error.retryable === false) &&
+          RETRYABLE_STATUS_CODES.has(error.statusCode);
 
         if (!isRetryable || attempt === this.maxRetries) break;
 
@@ -148,7 +163,7 @@ export class RpcClient {
 
   // ─── Low-level fetch ─────────────────────────────────────────────────────
 
-  private async doFetch<T>(url: string, method: 'GET' | 'POST', body?: unknown): Promise<T> {
+  private async doFetch<T>(url: string, method: 'GET' | 'POST', body?: unknown, policy?: RpcGetPolicy): Promise<T> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => { controller.abort(); }, this.timeoutMs);
 
@@ -157,6 +172,7 @@ export class RpcClient {
         method,
         headers: {
           ...this.headers,
+          ...policy?.headers,
           ...(body != null ? { 'content-type': 'application/json' } : {}),
         },
         body: body != null ? JSON.stringify(body) : undefined,
@@ -174,12 +190,18 @@ export class RpcClient {
         if (response.status === 404 || response.status === 501) {
           throw createAppError(message, { code: AppErrorCode.NOT_FOUND, statusCode: 404 });
         }
+        if (policy && (!RETRYABLE_STATUS_CODES.has(response.status) || policy.isPermanentError(text))) {
+          throw permanentUpstreamError(message);
+        }
         throw upstreamError(message);
       }
 
+      const validationError = policy?.validateResponse(response.headers);
+      if (validationError !== undefined) throw permanentUpstreamError(validationError);
+
       return (await response.json()) as T;
     } catch (error) {
-      if (error instanceof Error && 'code' in error && 'statusCode' in error) throw error;
+      if (isAppError(error)) throw error;
       if (error instanceof Error && error.name === 'AbortError') {
         throw upstreamError(`RPC request timed out after ${this.timeoutMs}ms`);
       }

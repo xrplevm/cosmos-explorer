@@ -1,9 +1,12 @@
 package v7
 
-import "fmt"
+import (
+	"fmt"
 
-// Migrate adds fast_upgrade_event and initializes proposal.expedited and height
-// at the last indexed block. Older schemas did not record the last proposal update.
+	"github.com/xrplevm/cosmos-explorer/apps/callisto/database"
+)
+
+// Migrate also corrects proposals previously stamped at the v7 migration block.
 func (db *Migrator) Migrate() error {
 	stmt := `
 ALTER TABLE proposal
@@ -38,12 +41,9 @@ CREATE INDEX IF NOT EXISTS fast_upgrade_event_height_index ON fast_upgrade_event
 		return fmt.Errorf("requiring proposal heights: %w", err)
 	}
 
-	for id, expedited := range db.expedited {
-		_, err := tx.Exec(`
-UPDATE proposal SET expedited = $1, height = $3
-WHERE id = $2 AND height <= $3 AND expedited <> $1`, expedited, id, db.height)
-		if err != nil {
-			return fmt.Errorf("updating expedited flag for proposal %d: %w", id, err)
+	for _, update := range db.updates {
+		if err := database.StoreProposalUpdate(tx, update, nil, db.height); err != nil {
+			return err
 		}
 	}
 	return tx.Commit()

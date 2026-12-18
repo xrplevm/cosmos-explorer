@@ -8,7 +8,7 @@ import {
   type GovParams,
   type ProposalFilter,
 } from '@cosmos-explorer/core';
-import { type Fetcher, type CosmosRpcClient } from '@cosmos-explorer/utils';
+import { isAppError, type Fetcher, type CosmosRpcClient } from '@cosmos-explorer/utils';
 
 import { mapProposalDetail, mapActiveProposals, mapProposals, mapProposalVotes, mapProposalEligibleVoters, toUtcTimestamp } from '../mappers';
 import { ACTIVE_PROPOSALS_QUERY, ACTIVE_PROPOSALS_DATA_QUERY, PROPOSAL_DETAILS_QUERY, PROPOSAL_DEPOSITS_QUERY, PROPOSAL_ELIGIBLE_VOTERS_QUERY, PROPOSALS_QUERY, PROPOSAL_VOTES_QUERY, PROPOSAL_VOTES_FILTERED_QUERY } from '../queries';
@@ -82,6 +82,7 @@ export class CallistoProposalService implements IProposalService {
       dataResponse.proposal_tally_result.map((t) => [
         t.proposalId,
         {
+          height: t.height,
           yes: String(t.yes ?? "0"),
           no: String(t.no ?? "0"),
           abstain: String(t.abstain ?? "0"),
@@ -90,14 +91,12 @@ export class CallistoProposalService implements IProposalService {
       ])
     );
 
-    const bondedByProposalId = new Map<number, string>(
-      dataResponse.proposal_staking_pool_snapshot.map((s) => [
-        s.proposalId,
-        String(s.bondedTokens ?? "0"),
-      ])
-    );
-
-    return mapActiveProposals(response, this.stakingDenom, tallyByProposalId, bondedByProposalId);
+    const pools = new Map(dataResponse.proposal_staking_pool_snapshot.map((row) => [row.proposalId, row]));
+    const proposals = mapActiveProposals(response, tallyByProposalId);
+    await Promise.all(proposals.map((proposal) =>
+      this.loadVotingPower(proposal, tallyByProposalId.get(proposal.id)?.height, pools.get(proposal.id))
+    ));
+    return proposals;
   }
 
   async getProposalById(id: number): Promise<ProposalDetail | null> {
@@ -110,7 +109,48 @@ export class CallistoProposalService implements IProposalService {
       operationName: 'ProposalDetails',
     });
 
-    return mapProposalDetail(response, this.stakingDenom);
+    const proposal = mapProposalDetail(response);
+    if (proposal) {
+      await this.loadVotingPower(
+        proposal, response.proposalTallyResult[0]?.height, response.stakingPool[0], response.proposal[0].height,
+      );
+    }
+    return proposal;
+  }
+
+  private async loadVotingPower(
+    proposal: ProposalDetail,
+    height: number | string | undefined,
+    snapshot: ProposalDetailsResponse['stakingPool'][number] | undefined,
+    proposalHeight?: number | string,
+  ) {
+    const { tally } = proposal;
+    if (!tally) return;
+    const block = Number(height);
+    const closed = proposal.status === 'passed' || proposal.status === 'rejected' || proposal.status === 'failed';
+    if (!closed && proposal.status !== 'voting') return;
+    if (closed && block !== Number(proposalHeight)) {
+      proposal.tally = null;
+      return;
+    }
+
+    const poolHeight = closed ? block - 1 : block;
+    if (!Number.isSafeInteger(poolHeight) || poolHeight <= 0) return;
+    if (snapshot?.bondedTokens != null && Number(snapshot.height) === poolHeight) {
+      tally.bondedTokens = { amount: String(snapshot.bondedTokens), denom: this.stakingDenom };
+      return;
+    }
+    if (!this.cosmosRpc) return;
+    try {
+      const { pool } = await this.cosmosRpc.getStakingPool(poolHeight);
+      const amount = pool?.bonded_tokens;
+      if (amount && /^\d+$/.test(amount)) {
+        tally.bondedTokens = { amount, denom: this.stakingDenom };
+      }
+    } catch (error) {
+      // A pruned or unavailable height leaves participation unknown, not zero.
+      if (!isAppError(error)) throw error;
+    }
   }
 
   async getProposalDeposits(proposalId: number): Promise<ProposalDeposit[]> {

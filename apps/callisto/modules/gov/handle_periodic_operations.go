@@ -13,17 +13,9 @@ import (
 func (m *Module) RegisterPeriodicOperations(scheduler *gocron.Scheduler) error {
 	log.Debug().Str("module", "gov").Msg("setting up periodic tasks")
 
-	// refresh proposal staking pool snapshots every 5 mins
-	// (set the same interval as staking pool periodic ops)
 	if _, err := scheduler.Every(5).Minutes().Do(func() {
-		utils.WatchMethod(m.UpdateProposalsStakingPoolSnapshot)
-	}); err != nil {
-		return fmt.Errorf("error while setting up gov period operations: %s", err)
-	}
-
-	// refresh proposal tally results every 5 mins
-	if _, err := scheduler.Every(5).Minutes().Do(func() {
-		utils.WatchMethod(m.UpdateProposalsTallyResults)
+		utils.WatchMethod(m.refreshOpenProposals)
+		utils.WatchMethod(m.refreshPendingPools)
 	}); err != nil {
 		return fmt.Errorf("error while setting up gov period operations: %s", err)
 	}

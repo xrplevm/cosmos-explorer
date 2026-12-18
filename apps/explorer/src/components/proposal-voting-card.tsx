@@ -77,8 +77,12 @@ export function ProposalVotingCard({
     isExpedited,
     turnoutPct,
     quorumReached,
-    yesPasses,
+    approved,
   } = metrics;
+
+  const finalStatus = status === "passed" || status === "rejected" || status === "failed" ? status : null;
+  const prediction = status === "voting" ? approved : null;
+  const positive = finalStatus ? finalStatus === "passed" : prediction;
 
   const chartSegments = [
     { label: "Yes", value: Number(tally?.yes ?? 0), color: VOTE_COLORS.yes },
@@ -123,11 +127,11 @@ export function ProposalVotingCard({
                 <span className="text-sm font-medium">Quorum</span>
                 <InfoTip text="Minimum percentage of bonded tokens that must vote for the result to be valid." />
                 <span className="text-xs text-muted-foreground">
-                  {turnoutPct != null ? `${turnoutPct.toFixed(2)}%` : "N/A"}{" "}
-                  ({quorumThreshold}% required)
+                  {turnoutPct != null ? `${turnoutPct.toFixed(2)}%` : "Unavailable"}
+                  {` (${quorumThreshold}% required)`}
                 </span>
               </div>
-              {quorumReached ? (
+              {quorumReached == null ? null : quorumReached ? (
                 <span className="rounded-full bg-green-500/15 px-2 py-0.5 text-xs font-semibold text-green-400 border border-green-500/30">
                   Reached
                 </span>
@@ -137,13 +141,15 @@ export function ProposalVotingCard({
                 </span>
               )}
             </div>
-            <ProgressBar
-              value={turnoutPct}
-              threshold={quorumThreshold}
-              colorClass="bg-amber-500"
-              label=""
-              showThresholdLabel={false}
-            />
+            {turnoutPct != null && (
+              <ProgressBar
+                value={turnoutPct}
+                threshold={quorumThreshold}
+                colorClass="bg-amber-500"
+                label=""
+                showThresholdLabel={false}
+              />
+            )}
           </div>
 
           <div className="border-t border-border" />
@@ -183,24 +189,25 @@ export function ProposalVotingCard({
             </div>
           </div>
 
-          <div className="border-t border-border" />
-
-          {/* Expected outcome */}
-          {tally && (
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">Expected Outcome</span>
-                <InfoTip text="A proposal is approved when quorum is reached, Yes votes exceed the threshold among non-abstain votes, and No with Veto stays below 33.4%." />
-              </div>
-              {quorumReached && yesPasses ? (
-                <span className="rounded-full bg-green-500/15 px-3 py-1 text-sm font-semibold text-green-400 border border-green-500/30">
-                  Approved
-                </span>
+          {positive != null && (
+            <div className="flex items-center justify-between border-t border-border pt-5">
+              {finalStatus ? (
+                <span className="text-sm font-medium">Result</span>
               ) : (
-                <span className="rounded-full bg-red-500/15 px-3 py-1 text-sm font-semibold text-red-400 border border-red-500/30">
-                  Not Approved
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium">Expected Outcome</span>
+                  <InfoTip text="A proposal is approved when quorum is reached, Yes votes exceed the threshold among non-abstain votes, and No with Veto stays below 33.4%." />
+                </div>
               )}
+              <span className={`rounded-full border px-3 py-1 text-sm font-semibold ${
+                positive
+                  ? "bg-green-500/15 text-green-400 border-green-500/30"
+                  : "bg-red-500/15 text-red-400 border-red-500/30"
+              }`}>
+                {finalStatus
+                  ? finalStatus[0].toUpperCase() + finalStatus.slice(1)
+                  : positive ? "Approved" : "Not Approved"}
+              </span>
             </div>
           )}
         </CardContent>

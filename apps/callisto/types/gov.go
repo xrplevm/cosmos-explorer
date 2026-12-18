@@ -1,6 +1,7 @@
 package types
 
 import (
+	"fmt"
 	"time"
 
 	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
@@ -28,6 +29,10 @@ func NewGovParams(params *govtypesv1.Params, height int64) *GovParams {
 }
 
 // --------------------------------------------------------------------------------------------------------------------
+
+func VotingClosed(status govtypesv1.ProposalStatus) bool {
+	return status == govtypesv1.StatusPassed || status == govtypesv1.StatusRejected || status == govtypesv1.StatusFailed
+}
 
 // Proposal represents a single governance proposal
 type Proposal struct {
@@ -79,9 +84,21 @@ func NewProposal(
 	}
 }
 
+func ProposalUpdateAt(proposal *govtypesv1.Proposal, height int64) (ProposalUpdate, error) {
+	update := NewProposalUpdate(proposal.Id, proposal.Status.String(), proposal.VotingStartTime, proposal.VotingEndTime, proposal.Expedited, height)
+	if VotingClosed(proposal.Status) {
+		if proposal.FinalTallyResult == nil {
+			return ProposalUpdate{}, fmt.Errorf("proposal %d has no final tally", proposal.Id)
+		}
+		update.FinalTally = proposal.FinalTallyResult
+	}
+	return update, nil
+}
+
 // ProposalUpdate contains the data that should be used when updating a governance proposal.
 // Expedited is part of it: x/gov turns an expedited proposal that fails into a regular one.
 type ProposalUpdate struct {
+	FinalTally      *govtypesv1.TallyResult
 	ProposalID      uint64
 	Status          string
 	VotingStartTime *time.Time
@@ -217,22 +234,6 @@ func NewTallyResult(
 		No:         no,
 		NoWithVeto: noWithVeto,
 		Height:     height,
-	}
-}
-
-// -------------------------------------------------------------------------------------------------------------------
-
-// ProposalStakingPoolSnapshot contains the data about a single staking pool snapshot to be associated with a proposal
-type ProposalStakingPoolSnapshot struct {
-	ProposalID uint64
-	Pool       *PoolSnapshot
-}
-
-// NewProposalStakingPoolSnapshot returns a new ProposalStakingPoolSnapshot instance
-func NewProposalStakingPoolSnapshot(proposalID uint64, pool *PoolSnapshot) ProposalStakingPoolSnapshot {
-	return ProposalStakingPoolSnapshot{
-		ProposalID: proposalID,
-		Pool:       pool,
 	}
 }
 

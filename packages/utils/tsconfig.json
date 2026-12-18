@@ -5,6 +5,7 @@
     "outDir": "./dist",
     "rootDir": "./src",
     "lib": ["ES2022", "DOM"],
+    "types": [],
     "paths": {
       "@cosmos-explorer/core": ["packages/core/dist/index.d.ts"]
     }

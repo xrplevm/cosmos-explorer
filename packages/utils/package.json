@@ -11,7 +11,8 @@
     "dev": "tsc --project tsconfig.json --watch",
     "typecheck": "tsc --project tsconfig.typecheck.json",
     "clean": "rm -rf dist",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@cosmos-explorer/core": "workspace:*",
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@cosmos-explorer/eslint-config": "workspace:^",
+    "@types/node": "^24.19.2",
     "eslint": "^9.39.5",
     "typescript": "^5.9.3"
   }

@@ -1,6 +1,7 @@
 package gov
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -10,64 +11,75 @@ import (
 
 	abci "github.com/cometbft/cometbft/abci/types"
 	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
-
-	"github.com/rs/zerolog/log"
+	govtypesv1 "github.com/cosmos/cosmos-sdk/x/gov/types/v1"
 )
 
-// HandleBlock implements modules.BlockModule
-func (m *Module) HandleBlock(
-	b *tmctypes.ResultBlock, blockResults *tmctypes.ResultBlockResults, txs []*juno.Transaction, _ *tmctypes.ResultValidators,
-) error {
-	txEvents := collectTxEvents(txs)
-	err := m.updateProposalsStatus(b.Block.Height, txEvents, blockResults.FinalizeBlockEvents)
-	if err != nil {
-		log.Error().Str("module", "gov").Int64("height", b.Block.Height).
-			Err(err).Msg("error while updating proposals")
-	}
-
-	err = m.saveFastUpgradeEvents(b.Block.Height, blockResults.FinalizeBlockEvents)
-	if err != nil {
-		log.Error().Str("module", "gov").Int64("height", b.Block.Height).
-			Err(err).Msg("error while saving fast upgrade events")
-	}
-
-	return nil
+// AfterTransactions runs after submission messages have created the proposals voted on in this block.
+func (m *Module) AfterTransactions(height int64, results *tmctypes.ResultBlockResults, txs []*juno.Transaction) error {
+	return errors.Join(
+		m.updateProposalsStatus(height, collectTxEvents(txs), results.FinalizeBlockEvents),
+		m.saveFastUpgradeEvents(height, results.FinalizeBlockEvents),
+	)
 }
 
 // updateProposalsStatus updates the status of proposals if they have been included in the EndBlockEvents or status
 // was changed from deposit to voting
 func (m *Module) updateProposalsStatus(height int64, txEvents, endBlockEvents []abci.Event) error {
-	var ids []uint64
-	// check if EndBlockEvents contains active_proposal event
 	endBlockIDs, err := findProposalIDsInEvents(endBlockEvents, govtypes.EventTypeActiveProposal, govtypes.AttributeKeyProposalID)
 	if err != nil {
 		return err
 	}
-	ids = append(ids, endBlockIDs...)
 
 	// the proposal changes state from the submit to voting
 	idsInSubmitTxs, err := findProposalIDsInEvents(txEvents, govtypes.EventTypeSubmitProposal, govtypes.AttributeKeyVotingPeriodStart)
 	if err != nil {
 		return err
 	}
-	ids = append(ids, idsInSubmitTxs...)
 
 	// the proposal changes state from the deposit to voting
 	idsInDepositTxs, err := findProposalIDsInEvents(txEvents, govtypes.EventTypeProposalDeposit, govtypes.AttributeKeyVotingPeriodStart)
 	if err != nil {
 		return err
 	}
-	ids = append(ids, idsInDepositTxs...)
 
-	// update status for proposals IDs stored in ids array
-	for _, id := range ids {
-		err := m.UpdateProposalStatus(height, id)
-		if err != nil {
-			return fmt.Errorf("error while updating proposal %d status: %s", id, err)
-		}
+	votes, err := findProposalIDsInEvents(txEvents, govtypes.EventTypeProposalVote, govtypes.AttributeKeyProposalID)
+	if err != nil {
+		return err
+	}
+	live := make(map[uint64]struct{}, len(votes))
+	for _, id := range votes {
+		live[id] = struct{}{}
 	}
 
-	return nil
+	changed := make(map[uint64]bool, len(endBlockIDs)+len(idsInSubmitTxs)+len(idsInDepositTxs))
+	for _, id := range append(idsInSubmitTxs, idsInDepositTxs...) {
+		changed[id] = false
+	}
+	for _, id := range endBlockIDs {
+		changed[id] = true
+	}
+
+	var updateErr error
+	closed := make(map[uint64]struct{}, len(endBlockIDs))
+	for id, ended := range changed {
+		proposal, err := m.ProposalAtHeight(height, id)
+		if ended {
+			delete(live, id)
+		}
+		if proposal != nil {
+			err = m.ApplyProposal(height, proposal)
+			if ended && proposal.Status == govtypesv1.StatusVotingPeriod {
+				// A rejected expedited vote can continue as a regular vote.
+				live[id] = struct{}{}
+			} else if ended {
+				closed[id] = struct{}{}
+			}
+		}
+		if err != nil {
+			updateErr = errors.Join(updateErr, fmt.Errorf("updating proposal %d status: %w", id, err))
+		}
+	}
+	return errors.Join(updateErr, m.updateVotingData(height, live, false), m.updateVotingData(height, closed, true))
 }
 
 // saveFastUpgradeEvents stores what x/fastupgrade did to a proposal in this block, so the

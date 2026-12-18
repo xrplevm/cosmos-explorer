@@ -1,9 +1,14 @@
 package gov
 
 import (
+	"database/sql"
 	"encoding/hex"
 	"fmt"
 	"strconv"
+	"time"
+
+	govtypesv1 "github.com/cosmos/cosmos-sdk/x/gov/types/v1"
+	"github.com/xrplevm/cosmos-explorer/packages/juno/node"
 
 	"github.com/rs/zerolog/log"
 
@@ -20,6 +25,7 @@ import (
 	"github.com/xrplevm/cosmos-explorer/apps/callisto/modules/mint"
 	"github.com/xrplevm/cosmos-explorer/apps/callisto/modules/slashing"
 	"github.com/xrplevm/cosmos-explorer/apps/callisto/modules/staking"
+	"github.com/xrplevm/cosmos-explorer/apps/callisto/types"
 	"github.com/xrplevm/cosmos-explorer/apps/callisto/utils"
 )
 
@@ -57,7 +63,11 @@ func proposalCmd(parseConfig *parsecmdtypes.Config) *cobra.Command {
 			// Build the gov module
 			govModule := gov.NewModule(sources.GovSource, distrModule, mintModule, slashingModule, stakingModule, cdc, db)
 
-			err = refreshProposalDetails(parseCtx, proposalID, govModule)
+			closingHeight, err := db.ProposalClosingHeight(proposalID)
+			if err != nil && err != sql.ErrNoRows {
+				return err
+			}
+			submitted, err := refreshProposalDetails(parseCtx, proposalID, govModule, err == sql.ErrNoRows)
 			if err != nil {
 				return err
 			}
@@ -78,59 +88,73 @@ func proposalCmd(parseConfig *parsecmdtypes.Config) *cobra.Command {
 				return fmt.Errorf("error while getting chain latest block height: %s", err)
 			}
 
-			err = govModule.UpdateProposalStatus(height, proposalID)
-			if err != nil {
+			proposal, err := govModule.ProposalAtHeight(height, proposalID)
+			if err != nil || proposal == nil {
 				return err
 			}
-
-			err = govModule.UpdateProposalTallyResult(proposalID, height)
-			if err != nil {
+			closed := types.VotingClosed(proposal.Status)
+			if closed {
+				if closingHeight == 0 {
+					if proposal.VotingEndTime == nil {
+						return fmt.Errorf("proposal %d has no voting end time", proposalID)
+					}
+					closingHeight, err = votingEndHeight(parseCtx.Node, submitted, height, *proposal.VotingEndTime)
+					if err != nil {
+						return err
+					}
+				}
+				height = closingHeight
+			}
+			if err := govModule.ApplyProposal(height, proposal); err != nil {
 				return err
 			}
-
-			err = govModule.UpdateProposalStakingPoolSnapshot(height, proposalID)
-			if err != nil {
-				return err
+			if closed || proposal.Status == govtypesv1.StatusVotingPeriod {
+				return govModule.RefreshProposalVotingData(height, proposalID, closed)
 			}
-
 			return nil
 		},
 	}
 }
 
-func refreshProposalDetails(parseCtx *parser.Context, proposalID uint64, govModule *gov.Module) error {
+func votingEndHeight(n node.Node, submitted, latest int64, deadline time.Time) (int64, error) {
+	return gov.VotingEndHeight(submitted, latest, deadline, func(height int64) (time.Time, error) {
+		block, err := n.Block(height)
+		if err != nil {
+			return time.Time{}, err
+		}
+		return block.Block.Time, nil
+	})
+}
+
+func refreshProposalDetails(parseCtx *parser.Context, proposalID uint64, govModule *gov.Module, required bool) (int64, error) {
 	log.Debug().Msg("refreshing proposal details")
 
 	// Get the tx that created the proposal
 	txs, err := utils.QueryTxs(parseCtx.Node, fmt.Sprintf("submit_proposal.proposal_id=%d", proposalID))
 	if err != nil {
-		return err
+		return 0, err
+	}
+	if len(txs) == 0 && !required {
+		return 0, nil
+	}
+	if len(txs) != 1 {
+		return 0, fmt.Errorf("expected one submission transaction for proposal %d, found %d", proposalID, len(txs))
 	}
 
-	if len(txs) > 1 {
-		return fmt.Errorf("expecting only one create proposal transaction, found %d", len(txs))
-	}
-
-	if len(txs) == 0 {
-		fmt.Printf("error: couldn't find submit proposal tx info")
-		return nil
-	}
-
-	// Get the tx details
 	tx, err := parseCtx.Node.Tx(hex.EncodeToString(txs[0].Tx.Hash()))
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	// Handle the MsgSubmitProposal messages
 	for index := range tx.Body.Messages {
 		err = govModule.HandleMsg(index, tx.Body.Messages[index], tx)
 		if err != nil {
-			return fmt.Errorf("error while handling MsgSubmitProposal: %s", err)
+			return 0, fmt.Errorf("error while handling MsgSubmitProposal: %w", err)
 		}
 	}
 
-	return nil
+	return tx.Height, nil
 }
 
 func refreshProposalDeposits(parseCtx *parser.Context, proposalID uint64, govModule *gov.Module) error {

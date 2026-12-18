@@ -26,11 +26,11 @@ export interface VotingMetrics {
   activeYesThreshold: number;
   isExpedited: boolean;
   turnoutPct: number | null;
-  quorumReached: boolean;
+  quorumReached: boolean | null;
   yesThresholdPct: number | null;
   yesPasses: boolean;
   isVetoed: boolean;
-  approved: boolean;
+  approved: boolean | null;
 }
 
 export function computeVotingMetrics(
@@ -53,7 +53,7 @@ export function computeVotingMetrics(
 
   const bondedAmount = tally?.bondedTokens ? Number(tally.bondedTokens.amount) : 0;
   const turnoutPct = bondedAmount > 0 ? Math.min((tallyTotal / bondedAmount) * 100, 100) : null;
-  const quorumReached = turnoutPct != null && turnoutPct >= quorumThreshold;
+  const quorumReached = turnoutPct == null ? null : turnoutPct >= quorumThreshold;
 
   const yesRaw = Number(tally?.yes ?? 0);
   const noRaw = Number(tally?.no ?? 0);

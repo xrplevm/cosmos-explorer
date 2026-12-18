@@ -23,7 +23,7 @@ export {
   type GraphQlRequest,
 } from './fetcher';
 export { resolveKeybaseAvatar, resolveKeybaseAvatars } from './keybase';
-export { RpcClient, createRpcClient, type RpcClientOptions } from './rpc-client';
+export { RpcClient, createRpcClient, type RpcClientOptions, type RpcGetPolicy } from './rpc-client';
 export {
   CosmosRpcClient,
   createCosmosRpcClient,
