@@ -74,7 +74,7 @@ export const getServices = cache((): Services => {
     ? createCosmosRpcClient({ baseUrl: config.network.endpoints.cosmosRest })
     : undefined;
 
-  const fastUpgradeService = new CallistoFastUpgradeService(cosmosRest);
+  const fastUpgradeService = new CallistoFastUpgradeService(fetcher, cosmosRest);
   const chainStatsService = new CallistoChainStatsService(
     fetcher,
     blockService,

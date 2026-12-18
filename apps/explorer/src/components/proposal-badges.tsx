@@ -1,4 +1,6 @@
 import { IconAlertTriangle, IconBolt, IconRosetteDiscountCheckFilled } from "@tabler/icons-react";
+import type { ProposalStatus } from "@cosmos-explorer/core";
+import { describeEarlyClose } from "@/lib/fast-upgrade";
 import type { VerifiedProposer } from "@/lib/governance";
 
 /** Matches a proposal's proposer against the verified list. */
@@ -10,17 +12,30 @@ export function findVerifiedProposer(
   return verifiedProposers.find((p) => p.address === address) ?? null;
 }
 
-/** A proposal that x/fastupgrade applies as soon as gov's tally passes. */
+/** A proposal eligible for the fast path or one whose vote it closed early. */
 export function ImmediateBadge({
   timelockBlocks,
+  upgradedHeight,
+  status,
   size = "md",
 }: {
-  timelockBlocks: number;
+  timelockBlocks: number | null;
+  upgradedHeight?: number | null;
+  status: ProposalStatus;
   size?: "sm" | "md";
 }) {
+  let title: string;
+  if (upgradedHeight != null) {
+    title = describeEarlyClose(status, upgradedHeight);
+  } else if (timelockBlocks != null) {
+    title = `Fast upgrade: once enough validators vote Yes, the upgrade runs ${timelockBlocks} blocks later instead of waiting for the end of the vote.`;
+  } else {
+    return null;
+  }
+
   return (
     <span
-      title={`Fast upgrade: once enough validators vote Yes, the upgrade runs ${timelockBlocks} blocks later instead of waiting for the end of the vote.`}
+      title={title}
       className={`inline-flex items-center gap-0.5 rounded-full border border-sky-500/30 bg-sky-500/15 font-semibold text-sky-400 ${
         size === "sm" ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-0.5 text-xs"
       }`}

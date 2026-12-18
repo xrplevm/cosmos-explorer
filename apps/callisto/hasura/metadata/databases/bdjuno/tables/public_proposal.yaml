@@ -67,6 +67,7 @@ select_permissions:
     - status
     - metadata
     - content
+    - expedited
     filter: {}
     limit: 100
   role: anonymous

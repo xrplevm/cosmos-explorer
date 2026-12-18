@@ -40,6 +40,7 @@ export interface ProposalTally {
 }
 
 export type ProposalDetail = ProposalSummary & {
+  expedited: boolean;
   metadata: string | null;
   depositEndTime: string | null;
   votingStartTime: string | null;
@@ -64,7 +65,6 @@ export interface GovParams {
   threshold: number;
   vetoThreshold: number;
   expeditedThreshold: number;
-  expeditedVotingPeriodSeconds: number;
 }
 
 export interface ProposalFilter {

@@ -37,6 +37,26 @@ export interface ScheduledUpgradePlan {
   height: number;
 }
 
+export type FastUpgradeEventType = 'started' | 'postponed' | 'dropped' | 'earlyClose';
+
+/** One step x/fastupgrade took on a proposal, as the indexer stored it. */
+export interface FastUpgradeEvent {
+  proposalId: number;
+  /**
+   * `started`: the tally passed and the timelock began.
+   * `postponed`: the final check moved to a later height.
+   * `dropped`: the timer ended without closing the vote.
+   * `earlyClose`: the vote closed early. Governance can still fail to schedule the upgrade.
+   */
+  type: FastUpgradeEventType;
+  /** Block the chain emitted the event in. */
+  height: number;
+  /** The upgrade height of the timer at this event. */
+  upgradeHeight: number;
+  /** Why the chain dropped the timer; `null` for any other event. */
+  reason: string | null;
+}
+
 export interface IFastUpgradeService {
   /** `null` when the network does not run the module (before v12). */
   getParams(): Promise<FastUpgradeParams | null>;
@@ -44,6 +64,11 @@ export interface IFastUpgradeService {
   getTimer(): Promise<FastUpgradeTimer | null>;
   /** The plan x/upgrade will run next, or `null` when none is scheduled. */
   getCurrentPlan(): Promise<ScheduledUpgradePlan | null>;
+  /**
+   * The indexed events of the given proposals, oldest first, optionally of
+   * one type only. Stays complete for closed proposals.
+   */
+  getEvents(proposalIds: number[], type?: FastUpgradeEventType): Promise<FastUpgradeEvent[]>;
 }
 
 const MSG_SOFTWARE_UPGRADE = '/cosmos.upgrade.v1beta1.MsgSoftwareUpgrade';

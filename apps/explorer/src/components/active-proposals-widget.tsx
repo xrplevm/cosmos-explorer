@@ -51,9 +51,7 @@ function ProposalStrip({
           >
             {metrics.isExpedited ? "Expedited" : "Regular"}
           </span>
-          {fastUpgradeTimelockBlocks != null && (
-            <ImmediateBadge timelockBlocks={fastUpgradeTimelockBlocks} size="sm" />
-          )}
+          <ImmediateBadge timelockBlocks={fastUpgradeTimelockBlocks} status={proposal.status} size="sm" />
         </div>
         <p className="truncate text-sm font-semibold leading-snug">{proposal.title}</p>
         {upgradeSchedule != null ? (
@@ -180,12 +178,7 @@ export async function ActiveProposalsWidget() {
 
   // Show only the most recent proposal
   const featured = proposals[0];
-  const metrics = computeVotingMetrics(
-    featured.tally,
-    govParams,
-    featured.votingStartTime,
-    featured.votingEndTime,
-  );
+  const metrics = computeVotingMetrics(featured.tally, govParams, featured.expedited);
   const upgradeSchedule = await getUpgradeSchedule(featured);
   const fastUpgradeTimelockBlocks = getFastUpgradeTimelockBlocks(featured, fastUpgradeParams);
 

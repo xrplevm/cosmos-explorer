@@ -42,6 +42,8 @@ type Proposal struct {
 	VotingStartTime *time.Time
 	VotingEndTime   *time.Time
 	Proposer        string
+	Expedited       bool
+	Height          int64
 }
 
 // NewProposal return a new Proposal instance
@@ -57,6 +59,8 @@ func NewProposal(
 	votingStartTime *time.Time,
 	votingEndTime *time.Time,
 	proposer string,
+	expedited bool,
+	height int64,
 ) Proposal {
 	return Proposal{
 		ID:              proposalID,
@@ -70,24 +74,33 @@ func NewProposal(
 		VotingStartTime: votingStartTime,
 		VotingEndTime:   votingEndTime,
 		Proposer:        proposer,
+		Expedited:       expedited,
+		Height:          height,
 	}
 }
 
-// ProposalUpdate contains the data that should be used when updating a governance proposal
+// ProposalUpdate contains the data that should be used when updating a governance proposal.
+// Expedited is part of it: x/gov turns an expedited proposal that fails into a regular one.
 type ProposalUpdate struct {
 	ProposalID      uint64
 	Status          string
 	VotingStartTime *time.Time
 	VotingEndTime   *time.Time
+	Expedited       bool
+	Height          int64
 }
 
 // NewProposalUpdate allows to build a new ProposalUpdate instance
-func NewProposalUpdate(proposalID uint64, status string, votingStartTime, votingEndTime *time.Time) ProposalUpdate {
+func NewProposalUpdate(
+	proposalID uint64, status string, votingStartTime, votingEndTime *time.Time, expedited bool, height int64,
+) ProposalUpdate {
 	return ProposalUpdate{
 		ProposalID:      proposalID,
 		Status:          status,
 		VotingStartTime: votingStartTime,
 		VotingEndTime:   votingEndTime,
+		Expedited:       expedited,
+		Height:          height,
 	}
 }
 
@@ -150,6 +163,29 @@ func NewVote(
 		Weight:     weight,
 		Timestamp:  timestamp,
 		Height:     height,
+	}
+}
+
+// -------------------------------------------------------------------------------------------------------------------
+
+// FastUpgradeEvent is a block event that x/fastupgrade emitted about a proposal.
+// Type is the chain's event type, and Reason is set only when the timer was dropped.
+type FastUpgradeEvent struct {
+	ProposalID    uint64
+	Type          string
+	UpgradeHeight int64
+	Reason        string
+	Height        int64
+}
+
+// NewFastUpgradeEvent return a new FastUpgradeEvent instance
+func NewFastUpgradeEvent(proposalID uint64, eventType string, upgradeHeight int64, reason string, height int64) FastUpgradeEvent {
+	return FastUpgradeEvent{
+		ProposalID:    proposalID,
+		Type:          eventType,
+		UpgradeHeight: upgradeHeight,
+		Reason:        reason,
+		Height:        height,
 	}
 }
 

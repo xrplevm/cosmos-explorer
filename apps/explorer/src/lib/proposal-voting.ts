@@ -36,8 +36,7 @@ export interface VotingMetrics {
 export function computeVotingMetrics(
   tally: ProposalTally | null,
   govParams: GovParams | null,
-  votingStartTime: string | null,
-  votingEndTime: string | null,
+  isExpedited: boolean,
 ): VotingMetrics {
   const tallyTotal = getTallyTotal(tally);
 
@@ -50,14 +49,6 @@ export function computeVotingMetrics(
   const yesThreshold = govParams?.threshold ?? 66.7;
   const vetoThreshold = govParams?.vetoThreshold ?? 33.4;
   const expeditedYesThreshold = govParams?.expeditedThreshold ?? 80;
-  const expeditedMaxSeconds = govParams?.expeditedVotingPeriodSeconds ?? 86400;
-
-  const isExpedited = (() => {
-    if (!votingStartTime || !votingEndTime) return false;
-    const durationSeconds =
-      (new Date(votingEndTime).getTime() - new Date(votingStartTime).getTime()) / 1000;
-    return durationSeconds <= expeditedMaxSeconds * 2;
-  })();
   const activeYesThreshold = isExpedited ? expeditedYesThreshold : yesThreshold;
 
   const bondedAmount = tally?.bondedTokens ? Number(tally.bondedTokens.amount) : 0;

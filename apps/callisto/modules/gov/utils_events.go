@@ -6,12 +6,59 @@ import (
 	"strconv"
 	"strings"
 
+	abci "github.com/cometbft/cometbft/abci/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
 	govtypesv1 "github.com/cosmos/cosmos-sdk/x/gov/types/v1"
 
+	fastupgradetypes "github.com/xrplevm/node/v12/x/fastupgrade/types"
+
+	"github.com/xrplevm/cosmos-explorer/apps/callisto/types"
 	eventsutil "github.com/xrplevm/cosmos-explorer/apps/callisto/utils/events"
+	juno "github.com/xrplevm/cosmos-explorer/packages/juno/types"
 )
+
+// FastUpgradeEventsFromEvents returns the events that x/fastupgrade emitted among the given
+// block events of the given height
+func FastUpgradeEventsFromEvents(events []abci.Event, height int64) ([]types.FastUpgradeEvent, error) {
+	var fastUpgradeEvents []types.FastUpgradeEvent
+	for _, event := range events {
+		switch event.Type {
+		case fastupgradetypes.EventTypeStarted, fastupgradetypes.EventTypePostponed,
+			fastupgradetypes.EventTypeDropped, fastupgradetypes.EventTypeEarlyClose:
+		default:
+			continue
+		}
+
+		proposalIDAttr, err := juno.FindAttributeByKey(event, fastupgradetypes.AttributeKeyProposalID)
+		if err != nil {
+			return nil, err
+		}
+		proposalID, err := strconv.ParseUint(proposalIDAttr.Value, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("error while parsing %s of %s event: %s", proposalIDAttr.Key, event.Type, err)
+		}
+
+		upgradeHeightAttr, err := juno.FindAttributeByKey(event, fastupgradetypes.AttributeKeyUpgradeHeight)
+		if err != nil {
+			return nil, err
+		}
+		upgradeHeight, err := strconv.ParseInt(upgradeHeightAttr.Value, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("error while parsing %s of %s event: %s", upgradeHeightAttr.Key, event.Type, err)
+		}
+
+		var reason string
+		reasonAttr, err := juno.FindAttributeByKey(event, fastupgradetypes.AttributeKeyReason)
+		if err == nil {
+			reason = reasonAttr.Value
+		}
+
+		fastUpgradeEvents = append(fastUpgradeEvents, types.NewFastUpgradeEvent(proposalID, event.Type, upgradeHeight, reason, height))
+	}
+
+	return fastUpgradeEvents, nil
+}
 
 // ProposalIDFromEvent returns the proposal id from the given events
 func ProposalIDFromEvents(events sdk.StringEvents) (uint64, error) {

@@ -20,7 +20,6 @@ const FALLBACK_GOV_PARAMS: GovParams = {
   threshold: 66.7,
   vetoThreshold: 33.4,
   expeditedThreshold: 80,
-  expeditedVotingPeriodSeconds: 86400,
 };
 
 interface ProposalWhere {
@@ -199,16 +198,11 @@ export class CallistoProposalService implements IProposalService {
       const params = data?.params;
       if (!params) return FALLBACK_GOV_PARAMS;
 
-      const expeditedSeconds = params.expedited_voting_period
-        ? parseFloat(params.expedited_voting_period.replace('s', ''))
-        : FALLBACK_GOV_PARAMS.expeditedVotingPeriodSeconds;
-
       return {
         quorum: parseFloat(params.quorum ?? '0') * 100,
         threshold: parseFloat(params.threshold ?? '0') * 100,
         vetoThreshold: parseFloat(params.veto_threshold ?? '0') * 100,
         expeditedThreshold: parseFloat(params.expedited_threshold ?? '0') * 100,
-        expeditedVotingPeriodSeconds: expeditedSeconds,
       };
     } catch {
       return FALLBACK_GOV_PARAMS;

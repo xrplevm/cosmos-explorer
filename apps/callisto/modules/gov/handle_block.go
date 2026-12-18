@@ -25,6 +25,12 @@ func (m *Module) HandleBlock(
 			Err(err).Msg("error while updating proposals")
 	}
 
+	err = m.saveFastUpgradeEvents(b.Block.Height, blockResults.FinalizeBlockEvents)
+	if err != nil {
+		log.Error().Str("module", "gov").Int64("height", b.Block.Height).
+			Err(err).Msg("error while saving fast upgrade events")
+	}
+
 	return nil
 }
 
@@ -62,6 +68,17 @@ func (m *Module) updateProposalsStatus(height int64, txEvents, endBlockEvents []
 	}
 
 	return nil
+}
+
+// saveFastUpgradeEvents stores what x/fastupgrade did to a proposal in this block, so the
+// fast path of a proposal can be told after the vote is closed
+func (m *Module) saveFastUpgradeEvents(height int64, endBlockEvents []abci.Event) error {
+	events, err := FastUpgradeEventsFromEvents(endBlockEvents, height)
+	if err != nil {
+		return err
+	}
+
+	return m.db.SaveFastUpgradeEvents(events)
 }
 
 func findProposalIDsInEvents(events []abci.Event, eventType, attrKey string) ([]uint64, error) {
