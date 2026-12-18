@@ -81,7 +81,8 @@ export function ProposalVotingCard({
   } = metrics;
 
   const finalStatus = status === "passed" || status === "rejected" || status === "failed" ? status : null;
-  const voting = status === "voting";
+  const prediction = status === "voting" ? approved : null;
+  const positive = finalStatus ? finalStatus === "passed" : prediction;
 
   const chartSegments = [
     { label: "Yes", value: Number(tally?.yes ?? 0), color: VOTE_COLORS.yes },
@@ -123,14 +124,14 @@ export function ProposalVotingCard({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">{voting ? "Quorum" : "Turnout"}</span>
-                {voting && <InfoTip text="Minimum percentage of bonded tokens that must vote for the result to be valid." />}
+                <span className="text-sm font-medium">Quorum</span>
+                <InfoTip text="Minimum percentage of bonded tokens that must vote for the result to be valid." />
                 <span className="text-xs text-muted-foreground">
                   {turnoutPct != null ? `${turnoutPct.toFixed(2)}%` : "Unavailable"}
-                  {voting && ` (${quorumThreshold}% required)`}
+                  {` (${quorumThreshold}% required)`}
                 </span>
               </div>
-              {!voting || quorumReached == null ? null : quorumReached ? (
+              {quorumReached == null ? null : quorumReached ? (
                 <span className="rounded-full bg-green-500/15 px-2 py-0.5 text-xs font-semibold text-green-400 border border-green-500/30">
                   Reached
                 </span>
@@ -140,7 +141,7 @@ export function ProposalVotingCard({
                 </span>
               )}
             </div>
-            {voting && turnoutPct != null && (
+            {turnoutPct != null && (
               <ProgressBar
                 value={turnoutPct}
                 threshold={quorumThreshold}
@@ -188,27 +189,25 @@ export function ProposalVotingCard({
             </div>
           </div>
 
-          {finalStatus && (
+          {positive != null && (
             <div className="flex items-center justify-between border-t border-border pt-5">
-              <span className="text-sm font-medium">Result</span>
-              <span className="text-sm font-semibold">{finalStatus[0].toUpperCase() + finalStatus.slice(1)}</span>
-            </div>
-          )}
-          {voting && approved != null && (
-            <div className="flex items-center justify-between border-t border-border pt-5">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">Expected Outcome</span>
-                <InfoTip text="A proposal is approved when quorum is reached, Yes votes exceed the threshold among non-abstain votes, and No with Veto stays below 33.4%." />
-              </div>
-              {approved ? (
-                <span className="rounded-full bg-green-500/15 px-3 py-1 text-sm font-semibold text-green-400 border border-green-500/30">
-                  Approved
-                </span>
+              {finalStatus ? (
+                <span className="text-sm font-medium">Result</span>
               ) : (
-                <span className="rounded-full bg-red-500/15 px-3 py-1 text-sm font-semibold text-red-400 border border-red-500/30">
-                  Not Approved
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium">Expected Outcome</span>
+                  <InfoTip text="A proposal is approved when quorum is reached, Yes votes exceed the threshold among non-abstain votes, and No with Veto stays below 33.4%." />
+                </div>
               )}
+              <span className={`rounded-full border px-3 py-1 text-sm font-semibold ${
+                positive
+                  ? "bg-green-500/15 text-green-400 border-green-500/30"
+                  : "bg-red-500/15 text-red-400 border-red-500/30"
+              }`}>
+                {finalStatus
+                  ? finalStatus[0].toUpperCase() + finalStatus.slice(1)
+                  : positive ? "Approved" : "Not Approved"}
+              </span>
             </div>
           )}
         </CardContent>

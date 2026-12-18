@@ -30,15 +30,19 @@ void test("missing voting power does not mean quorum failed", () => {
   assert.doesNotMatch(html, /reached|approved|Expected Outcome/i);
 });
 
-for (const [status, power, result] of [
-  ["passed", "5000000", "Passed"],
-  ["rejected", "4000000", "Rejected"],
-  ["failed", null, "Failed"],
+for (const [status, power, result, quorum] of [
+  ["passed", "5000000", "Passed", "Not reached"],
+  ["rejected", "4000000", "Rejected", "Reached"],
+  ["failed", null, "Failed", "Unavailable"],
 ] as const) {
   void test(`a ${status} proposal shows the chain result instead of a prediction`, () => {
     const html = renderVote(status, power);
     assert.ok(html.includes(`>${result}<`));
-    assert.doesNotMatch(html, /Expected Outcome|Approved|Reached/i);
+    assert.match(html, />Quorum</);
+    assert.match(html, /\(66\.7% required\)/);
+    assert.ok(html.includes(`>${quorum}`));
+    if (!power) assert.doesNotMatch(html, /reached/i);
+    assert.doesNotMatch(html, /Expected Outcome|Approved/i);
   });
 }
 
