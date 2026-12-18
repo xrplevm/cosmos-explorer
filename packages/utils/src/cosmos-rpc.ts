@@ -161,8 +161,8 @@ export class CosmosRpcClient {
 
   // ── Staking module ───────────────────────────────────────────────────────
 
-  async getStakingPool(): Promise<CosmosStakingPool> {
-    return this.client.get<CosmosStakingPool>('/cosmos/staking/v1beta1/pool');
+  async getStakingPool(height?: number): Promise<CosmosStakingPool> {
+    return this.client.get<CosmosStakingPool>('/cosmos/staking/v1beta1/pool', height);
   }
 
   async getStakingParams(): Promise<CosmosStakingParams> {

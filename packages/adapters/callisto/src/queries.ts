@@ -349,6 +349,7 @@ export const ACTIVE_PROPOSALS_DATA_QUERY = `
   query ActiveProposalsData($proposalIds: [Int!]!) {
     proposal_tally_result(where: { proposal_id: { _in: $proposalIds } }) {
       proposalId: proposal_id
+      height
       yes
       no
       abstain
@@ -378,6 +379,7 @@ export const PROPOSAL_DETAILS_QUERY = `
       content
     }
     proposalTallyResult: proposal_tally_result(where: { proposal_id: { _eq: $proposalId } }) {
+      height
       yes
       no
       abstain

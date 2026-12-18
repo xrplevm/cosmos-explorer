@@ -48,8 +48,8 @@ export const getServices = cache((): Services => {
     baseUrl: config.network.endpoints.graphqlHttp,
   });
 
-  const cosmosRpc = config.network.endpoints.cosmosRpc
-    ? createCosmosRpcClient({ baseUrl: config.network.endpoints.cosmosRpc })
+  const cosmosRest = config.network.endpoints.cosmosRest
+    ? createCosmosRpcClient({ baseUrl: config.network.endpoints.cosmosRest })
     : undefined;
 
   const blockService = new CallistoBlockService(fetcher);
@@ -62,7 +62,7 @@ export const getServices = cache((): Services => {
   const proposalService = new CallistoProposalService(
     fetcher,
     config.network.stakingToken.denom,
-    cosmosRpc,
+    cosmosRest,
   );
   const accountService = new CallistoAccountService(
     fetcher,
@@ -70,10 +70,6 @@ export const getServices = cache((): Services => {
     config.network.bech32Prefix,
     config.network.stakingToken.denom,
   );
-  const cosmosRest = config.network.endpoints.cosmosRest
-    ? createCosmosRpcClient({ baseUrl: config.network.endpoints.cosmosRest })
-    : undefined;
-
   const fastUpgradeService = new CallistoFastUpgradeService(fetcher, cosmosRest);
   const chainStatsService = new CallistoChainStatsService(
     fetcher,

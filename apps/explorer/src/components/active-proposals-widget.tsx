@@ -70,13 +70,17 @@ function ProposalStrip({
 
       {/* Right: bars + outcome */}
       <div className="flex w-1/2 flex-col gap-1.5 pl-4">
-        <ProgressBar
-          label="Quorum"
-          value={metrics.turnoutPct}
-          threshold={metrics.quorumThreshold}
-          colorClass="bg-amber-500"
-          size="sm"
-        />
+        {metrics.turnoutPct == null ? (
+          <span className="text-[10px] text-muted-foreground">Quorum unavailable</span>
+        ) : (
+          <ProgressBar
+            label="Quorum"
+            value={metrics.turnoutPct}
+            threshold={metrics.quorumThreshold}
+            colorClass="bg-amber-500"
+            size="sm"
+          />
+        )}
         <ProgressBar
           label="Yes"
           value={metrics.yesThresholdPct}
@@ -85,7 +89,7 @@ function ProposalStrip({
           size="sm"
         />
         <div className="flex justify-end pt-0.5">
-          {metrics.approved ? (
+          {metrics.approved == null ? null : metrics.approved ? (
             <span className="rounded-full bg-green-500/15 px-2 py-0.5 text-[10px] font-semibold text-green-400 border border-green-500/30">
               Approved ✓
             </span>

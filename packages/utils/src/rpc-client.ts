@@ -58,10 +58,13 @@ export class RpcClient {
   }
 
   /** GET request with in-flight deduplication. */
-  async get<T>(path: string): Promise<T> {
+  async get<T>(path: string, height?: number): Promise<T> {
     const url = this.resolveUrl(path);
-    const key = `GET:${url}`;
-    return this.dedup(key, () => this.executeWithRetry(() => this.doFetch<T>(url, 'GET')));
+    if (height != null) {
+      // A pruned block won't come back on retry. Never share a request with another height.
+      return this.dedup(`GET:${height}:${url}`, () => this.doFetch<T>(url, 'GET', undefined, height));
+    }
+    return this.dedup(`GET:${url}`, () => this.executeWithRetry(() => this.doFetch<T>(url, 'GET')));
   }
 
   /** POST request (respects concurrency limits). */
@@ -148,7 +151,7 @@ export class RpcClient {
 
   // ─── Low-level fetch ─────────────────────────────────────────────────────
 
-  private async doFetch<T>(url: string, method: 'GET' | 'POST', body?: unknown): Promise<T> {
+  private async doFetch<T>(url: string, method: 'GET' | 'POST', body?: unknown, height?: number): Promise<T> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => { controller.abort(); }, this.timeoutMs);
 
@@ -157,6 +160,7 @@ export class RpcClient {
         method,
         headers: {
           ...this.headers,
+          ...(height != null ? { 'x-cosmos-block-height': String(height) } : {}),
           ...(body != null ? { 'content-type': 'application/json' } : {}),
         },
         body: body != null ? JSON.stringify(body) : undefined,
@@ -175,6 +179,14 @@ export class RpcClient {
           throw createAppError(message, { code: AppErrorCode.NOT_FOUND, statusCode: 404 });
         }
         throw upstreamError(message);
+      }
+
+      if (height != null) {
+        const served = response.headers.get('x-cosmos-block-height')
+          ?? response.headers.get('grpc-metadata-x-cosmos-block-height');
+        if (served !== String(height)) {
+          throw upstreamError(`Node did not confirm block height ${height}`);
+        }
       }
 
       return (await response.json()) as T;

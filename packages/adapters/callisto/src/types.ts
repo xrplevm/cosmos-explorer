@@ -220,13 +220,16 @@ export interface ProposalsResponse {
   }[];
 }
 
+interface ProposalTallyRow {
+  height: number | string;
+  yes?: Scalar;
+  no?: Scalar;
+  abstain?: Scalar;
+  noWithVeto?: Scalar;
+}
+
 export interface ProposalDetailsResponse extends ActiveProposalsResponse {
-  proposalTallyResult: {
-    yes?: Scalar;
-    no?: Scalar;
-    abstain?: Scalar;
-    noWithVeto?: Scalar;
-  }[];
+  proposalTallyResult: ProposalTallyRow[];
   stakingPool: {
     bondedTokens?: Scalar | null;
   }[];
@@ -250,13 +253,7 @@ export interface ActiveProposalsResponse {
 }
 
 export interface ActiveProposalsDataResponse {
-  proposal_tally_result: {
-    proposalId: number;
-    yes?: Scalar;
-    no?: Scalar;
-    abstain?: Scalar;
-    noWithVeto?: Scalar;
-  }[];
+  proposal_tally_result: (ProposalTallyRow & { proposalId: number })[];
   proposal_staking_pool_snapshot: {
     proposalId: number;
     bondedTokens?: Scalar | null;

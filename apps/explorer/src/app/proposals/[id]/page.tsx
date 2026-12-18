@@ -6,7 +6,7 @@ import { getServices, getCachedGovParams } from "@/lib/services";
 import { buildPageMetadata, getBaseUrl } from "@/lib/metadata";
 import { JsonLd } from "@/components/json-ld";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { RawContentSection } from "@/components/proposal-content/shared/raw-content-section";
 import { ProposalVotesCard, ProposalVotesCardSkeleton } from "@/components/proposal-votes-card";
 import { ProposalVotesErrorBoundary } from "@/components/proposal-votes-error-boundary";
@@ -47,14 +47,15 @@ function toStatusLabel(status: ProposalStatus): string {
   }
 }
 
+const getProposal = cache((id: number) => getServices().proposalService.getProposalById(id));
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const { proposalService } = getServices();
-  const proposal = await proposalService.getProposalById(Number(id));
+  const proposal = await getProposal(Number(id));
   const title = proposal
     ? `Proposal #${id}: ${proposal.title}`
     : `Proposal #${id}`;
@@ -72,9 +73,8 @@ export default async function ProposalDetailPage({
 }) {
   const { id } = await params;
 
-  const { proposalService } = getServices();
   const [proposal, govParams, fastUpgradeParams, fastUpgradeEvents] = await Promise.all([
-    proposalService.getProposalById(Number(id)),
+    getProposal(Number(id)),
     getCachedGovParams(),
     loadFastUpgradeParams(),
     loadFastUpgradeEvents([Number(id)]),
