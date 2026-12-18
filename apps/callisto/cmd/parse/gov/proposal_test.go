@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/xrplevm/cosmos-explorer/packages/juno/node"
+	"github.com/xrplevm/cosmos-explorer/packages/juno/parser"
 )
 
 type votingBlocks struct {
@@ -24,6 +25,21 @@ func (n votingBlocks) Block(height int64) (*tmctypes.ResultBlock, error) {
 	return &tmctypes.ResultBlock{Block: &tmtypes.Block{Header: tmtypes.Header{
 		Height: height, Time: time.Unix(height*2, 0),
 	}}}, nil
+}
+
+func (votingBlocks) TxSearch(string, *int, *int, string) (*tmctypes.ResultTxSearch, error) {
+	return &tmctypes.ResultTxSearch{}, nil
+}
+
+func TestRefreshProposalWithoutSubmission(t *testing.T) {
+	ctx := &parser.Context{Node: votingBlocks{}}
+	height, err := refreshProposalDetails(ctx, 7, nil, false)
+	require.NoError(t, err)
+	require.Zero(t, height)
+	_, err = votingEndHeight(ctx.Node, height, 1000, time.Unix(84, 0))
+	require.ErrorContains(t, err, "submission height")
+	_, err = refreshProposalDetails(ctx, 7, nil, true)
+	require.ErrorContains(t, err, "expected one submission transaction")
 }
 
 func TestVotingEndHeight(t *testing.T) {

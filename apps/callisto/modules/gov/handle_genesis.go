@@ -46,6 +46,11 @@ func (m *Module) saveGenesisProposals(slice govtypesv1.Proposals, genDoc *tmtype
 	deposits := make([]types.Deposit, len(slice))
 
 	for index, proposal := range slice {
+		height := genDoc.InitialHeight
+		if types.VotingClosed(proposal.Status) {
+			// A genesis export does not include historical closing blocks.
+			height = 0
+		}
 		// Since it's not possible to get the proposer, set it to nil
 		proposals[index] = types.NewProposal(
 			proposal.Id,
@@ -60,7 +65,7 @@ func (m *Module) saveGenesisProposals(slice govtypesv1.Proposals, genDoc *tmtype
 			proposal.VotingEndTime,
 			"",
 			proposal.Expedited,
-			genDoc.InitialHeight,
+			height,
 		)
 
 		tallyResults[index] = types.NewTallyResult(
@@ -69,7 +74,7 @@ func (m *Module) saveGenesisProposals(slice govtypesv1.Proposals, genDoc *tmtype
 			proposal.FinalTallyResult.AbstainCount,
 			proposal.FinalTallyResult.NoCount,
 			proposal.FinalTallyResult.NoWithVetoCount,
-			genDoc.InitialHeight,
+			height,
 		)
 
 		deposits[index] = types.NewDeposit(

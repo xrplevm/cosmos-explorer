@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { createCosmosRpcClient } from '../src/cosmos-rpc';
-import { isUpstreamError } from '../src/errors';
+import { isNotFoundError, isUpstreamError } from '../src/errors';
 
 function client(fetchImpl: typeof fetch) {
   return createCosmosRpcClient({ baseUrl: 'https://node.example', fetchImpl, maxRetries: 1, retryBaseMs: 0 });
@@ -52,9 +52,22 @@ void test('concurrent reads share a bounded retry budget only at the same height
   assert.deepEqual(heights.sort(), ['42', '42', '43', null]);
 });
 
+for (const status of [404, 501]) {
+  void test(`historical staking pool maps HTTP ${status} to not found without retrying`, async () => {
+    let attempts = 0;
+    const rpc = client(() => Promise.resolve(++attempts === 1 ? new Response('pruned', { status }) : pool('42')));
+    await assert.rejects(rpc.getStakingPool(42), isNotFoundError);
+    assert.equal(attempts, 1);
+  });
+}
+
 for (const [reason, response] of [
   ['missing height', pool(null)],
   ['wrong height', pool('43')],
+  ['conflicting height', Response.json({}, { headers: {
+    'x-cosmos-block-height': '43', 'grpc-metadata-x-cosmos-block-height': '42',
+  } })],
+  ['bad request', new Response('invalid height', { status: 400 })],
   ['pruned height', Response.json({ code: 2, message: 'failed to load state at height 42; version does not exist' }, { status: 500 })],
   ['unavailable height', new Response('height 42 is not available, lowest height is 100', { status: 503 })],
 ] as const) {

@@ -2,6 +2,7 @@ package parser
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -223,17 +224,16 @@ func (w Worker) ExportBlock(
 		}
 	}
 
-	if err := w.ExportTxs(txs); err != nil {
-		return err
-	}
+	exportErr := w.ExportTxs(txs)
 	for _, module := range w.modules {
 		if handler, ok := module.(modules.AfterTransactionsModule); ok {
 			if err := handler.AfterTransactions(b.Block.Height, r, txs); err != nil {
 				w.logger.BlockError(module, b, err)
+				exportErr = errors.Join(exportErr, err)
 			}
 		}
 	}
-	return nil
+	return exportErr
 }
 
 // ExportCommit accepts a block commitment and a corresponding set of

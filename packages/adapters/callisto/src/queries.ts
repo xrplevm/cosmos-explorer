@@ -367,6 +367,7 @@ export const PROPOSAL_DETAILS_QUERY = `
   query ProposalDetails($proposalId: Int!) {
     proposal: proposal(where: { id: { _eq: $proposalId } }, limit: 1) {
       proposalId: id
+      height
       title
       description
       proposer: proposer_address

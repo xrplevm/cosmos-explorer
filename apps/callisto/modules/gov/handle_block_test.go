@@ -17,6 +17,7 @@ type votingSource struct {
 	source.Source
 	tallies []uint64
 	pools   []int64
+	poolErr error
 }
 
 func (s *votingSource) TallyResult(_ int64, id uint64) (*govtypesv1.TallyResult, error) {
@@ -26,17 +27,20 @@ func (s *votingSource) TallyResult(_ int64, id uint64) (*govtypesv1.TallyResult,
 
 func (s *votingSource) GetStakingPoolSnapshot(height int64) (*types.PoolSnapshot, error) {
 	s.pools = append(s.pools, height)
+	if s.poolErr != nil {
+		return nil, s.poolErr
+	}
 	return &types.PoolSnapshot{Height: height}, nil
 }
 
 func (s *votingSource) UpdateParams(int64) error { return nil }
 
 func TestRefreshProposalVotingDataAtClose(t *testing.T) {
-	s := &votingSource{}
+	s := &votingSource{poolErr: errors.New("pool unavailable")}
 	m := &Module{source: s, stakingModule: s}
-	require.ErrorContains(t, m.RefreshProposalVotingData(42, 7, true), "tally unavailable")
+	require.ErrorContains(t, m.RefreshProposalVotingData(42, 7, true), "pool unavailable")
 	require.Equal(t, []int64{41}, s.pools)
-	require.Equal(t, []uint64{7}, s.tallies)
+	require.Empty(t, s.tallies)
 }
 
 func TestBlockRefreshesEachVotedProposalOnce(t *testing.T) {

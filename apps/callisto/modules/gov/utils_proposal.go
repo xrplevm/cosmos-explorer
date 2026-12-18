@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/cosmos/cosmos-sdk/codec"
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -24,9 +25,29 @@ import (
 	gov "github.com/cosmos/cosmos-sdk/x/gov/types"
 )
 
-// UpdateProposalStatus queries the latest details of given proposal ID, updates it's status
-// in database and handles changes if the proposal has been passed.
-func (m *Module) UpdateProposalStatus(height int64, id uint64) (*govtypesv1.Proposal, error) {
+// VotingEndHeight finds the first block at or after the final voting deadline.
+// The caller has seen the final result at latest, so that block is an upper bound.
+func VotingEndHeight(first, latest int64, deadline time.Time, blockTime func(int64) (time.Time, error)) (int64, error) {
+	if first <= 0 || first > latest {
+		return 0, fmt.Errorf("invalid submission height %d for block %d", first, latest)
+	}
+	for first < latest {
+		mid := first + (latest-first)/2
+		t, err := blockTime(mid)
+		if err != nil {
+			return 0, fmt.Errorf("locating voting deadline at block %d: %w", mid, err)
+		}
+		if t.Before(deadline) {
+			first = mid + 1
+		} else {
+			latest = mid
+		}
+	}
+	return latest, nil
+}
+
+// ProposalAtHeight returns nil after marking a deleted proposal invalid.
+func (m *Module) ProposalAtHeight(height int64, id uint64) (*govtypesv1.Proposal, error) {
 	// Get the proposal
 	proposal, err := m.source.Proposal(height, id)
 	if err != nil {
@@ -39,24 +60,25 @@ func (m *Module) UpdateProposalStatus(height int64, id uint64) (*govtypesv1.Prop
 		return nil, fmt.Errorf("error while getting proposal: %w", err)
 	}
 
+	return proposal, nil
+}
+
+// ApplyProposal takes the closing block for a final result and the query height otherwise.
+func (m *Module) ApplyProposal(height int64, proposal *govtypesv1.Proposal) error {
 	if err := m.updateProposalStatus(height, proposal); err != nil {
-		return proposal, fmt.Errorf("error while updating proposal status: %w", err)
+		return fmt.Errorf("error while updating proposal status: %w", err)
 	}
-	return proposal, m.handlePassedProposal(proposal, height)
+	return m.handlePassedProposal(proposal, height)
 }
 
 // updateProposalStatus updates given proposal status, and its messages: the chain can
 // rewrite them after submission (x/fastupgrade sets the upgrade plan height when it
 // closes a vote early), so the stored content follows the chain's copy.
 func (m *Module) updateProposalStatus(height int64, proposal *govtypesv1.Proposal) error {
-	update := types.NewProposalUpdate(
-		proposal.Id,
-		proposal.Status.String(),
-		proposal.VotingStartTime,
-		proposal.VotingEndTime,
-		proposal.Expedited,
-		height,
-	)
+	update, err := types.ProposalUpdateAt(proposal, height)
+	if err != nil {
+		return err
+	}
 
 	// x/gov clears the messages of a proposal it fails as unsupported: keep the stored ones
 	if len(proposal.Messages) == 0 {
@@ -91,6 +113,20 @@ func (m *Module) refreshOpenProposals() error {
 	return errors.Join(refreshErr, m.updateVotingData(block.Height, live, false))
 }
 
+func (m *Module) refreshPendingPools() error {
+	pending, err := m.db.PendingProposalPools()
+	if err != nil {
+		return err
+	}
+	var refreshErr error
+	for _, row := range pending {
+		if err := m.RefreshProposalVotingData(row.Height, row.ProposalID, true); err != nil {
+			refreshErr = errors.Join(refreshErr, fmt.Errorf("recovering proposal %d pool: %w", row.ProposalID, err))
+		}
+	}
+	return refreshErr
+}
+
 // RefreshProposalVotingData refreshes a single proposal at its live or closing height.
 func (m *Module) RefreshProposalVotingData(height int64, id uint64, closed bool) error {
 	return m.updateVotingData(height, map[uint64]struct{}{id: {}}, closed)
@@ -114,10 +150,15 @@ func (m *Module) updateVotingData(height int64, ids map[uint64]struct{}, closed 
 	}
 	var updateErr error
 	for id := range ids {
-		result, err := m.source.TallyResult(height, id)
-		if err == nil {
-			tally := types.NewTallyResult(id, result.YesCount, result.AbstainCount, result.NoCount, result.NoWithVetoCount, height)
-			err = m.db.SaveProposalVotingData(tally, pool, closed)
+		if closed {
+			err = m.db.SaveClosingPool(id, pool)
+		} else {
+			var result *govtypesv1.TallyResult
+			result, err = m.source.TallyResult(height, id)
+			if err == nil {
+				tally := types.NewTallyResult(id, result.YesCount, result.AbstainCount, result.NoCount, result.NoWithVetoCount, height)
+				err = m.db.SaveProposalVotingData(tally, pool)
+			}
 		}
 		if err != nil {
 			updateErr = errors.Join(updateErr, fmt.Errorf("updating proposal %d at height %d: %w", id, height, err))

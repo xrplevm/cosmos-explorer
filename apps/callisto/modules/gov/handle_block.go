@@ -62,22 +62,21 @@ func (m *Module) updateProposalsStatus(height int64, txEvents, endBlockEvents []
 	var updateErr error
 	closed := make(map[uint64]struct{}, len(endBlockIDs))
 	for id, ended := range changed {
-		proposal, err := m.UpdateProposalStatus(height, id)
+		proposal, err := m.ProposalAtHeight(height, id)
+		if ended {
+			delete(live, id)
+		}
+		if proposal != nil {
+			err = m.ApplyProposal(height, proposal)
+			if ended && proposal.Status == govtypesv1.StatusVotingPeriod {
+				// A rejected expedited vote can continue as a regular vote.
+				live[id] = struct{}{}
+			} else if ended {
+				closed[id] = struct{}{}
+			}
+		}
 		if err != nil {
 			updateErr = errors.Join(updateErr, fmt.Errorf("updating proposal %d status: %w", id, err))
-		}
-		if !ended {
-			continue
-		}
-		delete(live, id)
-		if proposal == nil {
-			continue
-		}
-		if proposal.Status == govtypesv1.StatusVotingPeriod {
-			// A rejected expedited vote can continue as a regular vote.
-			live[id] = struct{}{}
-		} else {
-			closed[id] = struct{}{}
 		}
 	}
 	return errors.Join(updateErr, m.updateVotingData(height, live, false), m.updateVotingData(height, closed, true))

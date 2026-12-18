@@ -8,7 +8,7 @@ import {
   type GovParams,
   type ProposalFilter,
 } from '@cosmos-explorer/core';
-import { isAppError, type Fetcher, type CosmosRpcClient, type RpcClient } from '@cosmos-explorer/utils';
+import { isAppError, type Fetcher, type CosmosRpcClient } from '@cosmos-explorer/utils';
 
 import { mapProposalDetail, mapActiveProposals, mapProposals, mapProposalVotes, mapProposalEligibleVoters, toUtcTimestamp } from '../mappers';
 import { ACTIVE_PROPOSALS_QUERY, ACTIVE_PROPOSALS_DATA_QUERY, PROPOSAL_DETAILS_QUERY, PROPOSAL_DEPOSITS_QUERY, PROPOSAL_ELIGIBLE_VOTERS_QUERY, PROPOSALS_QUERY, PROPOSAL_VOTES_QUERY, PROPOSAL_VOTES_FILTERED_QUERY } from '../queries';
@@ -35,7 +35,6 @@ export class CallistoProposalService implements IProposalService {
     private readonly fetcher: Fetcher,
     private readonly stakingDenom = 'poa',
     private readonly cosmosRpc?: CosmosRpcClient,
-    private readonly cometRpc?: RpcClient,
   ) {}
 
   async getProposals(
@@ -111,42 +110,38 @@ export class CallistoProposalService implements IProposalService {
     });
 
     const proposal = mapProposalDetail(response);
-    if (proposal) await this.loadVotingPower(proposal, response.proposalTallyResult[0]?.height, response.stakingPool[0]);
+    if (proposal) {
+      await this.loadVotingPower(
+        proposal, response.proposalTallyResult[0]?.height, response.stakingPool[0], response.proposal[0].height,
+      );
+    }
     return proposal;
   }
 
   private async loadVotingPower(
-    { id, tally, status, votingEndTime }: ProposalDetail,
+    proposal: ProposalDetail,
     height: number | string | undefined,
     snapshot: ProposalDetailsResponse['stakingPool'][number] | undefined,
+    proposalHeight?: number | string,
   ) {
+    const { tally } = proposal;
+    if (!tally) return;
     const block = Number(height);
-    if (!tally || !Number.isSafeInteger(block) || block <= 0) return;
+    const closed = proposal.status === 'passed' || proposal.status === 'rejected' || proposal.status === 'failed';
+    if (!closed && proposal.status !== 'voting') return;
+    if (closed && block !== Number(proposalHeight)) {
+      proposal.tally = null;
+      return;
+    }
 
+    const poolHeight = closed ? block - 1 : block;
+    if (!Number.isSafeInteger(poolHeight) || poolHeight <= 0) return;
+    if (snapshot?.bondedTokens != null && Number(snapshot.height) === poolHeight) {
+      tally.bondedTokens = { amount: String(snapshot.bondedTokens), denom: this.stakingDenom };
+      return;
+    }
+    if (!this.cosmosRpc) return;
     try {
-      let poolHeight = block;
-      if (status !== 'voting') {
-        if (!this.cometRpc || !votingEndTime) return;
-        // The latest active_proposal event is the final close, even after an expedited vote was extended.
-        const query = new URLSearchParams({
-          query: `"active_proposal.proposal_id=${id}"`, order_by: '"desc"', per_page: '1',
-        });
-        const response = await this.cometRpc.get<{
-          result?: { blocks: { block: { header: { height: string; time: string } } }[] };
-        }>(`/block_search?${query.toString()}`);
-        const header = response.result?.blocks?.[0]?.block.header;
-        const closeHeight = Number(header?.height);
-        if (!header || !Number.isSafeInteger(closeHeight) || closeHeight <= 1 ||
-            !(Date.parse(header.time) >= Date.parse(votingEndTime))) return;
-        // Legacy rows may contain the last live tally or a final tally replayed at the tip.
-        poolHeight = Math.min(block, closeHeight - 1);
-      }
-
-      if (snapshot?.bondedTokens != null && Number(snapshot.height) === poolHeight) {
-        tally.bondedTokens = { amount: String(snapshot.bondedTokens), denom: this.stakingDenom };
-        return;
-      }
-      if (!this.cosmosRpc) return;
       const { pool } = await this.cosmosRpc.getStakingPool(poolHeight);
       const amount = pool?.bonded_tokens;
       if (amount && /^\d+$/.test(amount)) {

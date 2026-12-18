@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createCosmosRpcClient, createFetcher, createRpcClient } from '@cosmos-explorer/utils';
+import { createCosmosRpcClient, createFetcher } from '@cosmos-explorer/utils';
 import { CallistoProposalService } from '../src/services/proposal-service';
 
-const end = '2026-01-01T00:00:10';
-
-function service(status: string, poolHeight: number, closeHeight?: number) {
-  const proposal = [{ proposalId: 7, status, votingEndTime: end }];
+function service(status: string, poolHeight: number | null, height = '10') {
+  const proposal = [{ proposalId: 7, status, height }];
   const tally = [{ proposalId: 7, height: '42', yes: '300' }];
-  const pool = [{ proposalId: 7, height: poolHeight, bondedTokens: '500' }];
+  const pool = poolHeight == null ? [] : [{ proposalId: 7, height: poolHeight, bondedTokens: '500' }];
   const fetcher = createFetcher({
     baseUrl: 'https://graphql.example',
     fetchImpl: () => Promise.resolve(Response.json({ data: {
@@ -29,17 +27,7 @@ function service(status: string, poolHeight: number, closeHeight?: number) {
       return Promise.resolve(Response.json({ pool: { bonded_tokens: '400' } }, { headers: { 'x-cosmos-block-height': height } }));
     },
   });
-  const comet = createRpcClient({
-    baseUrl: 'https://rpc.example',
-    fetchImpl: (url) => {
-      const params = new URL(url instanceof Request ? url.url : url).searchParams;
-      assert.equal(params.get('query'), '"active_proposal.proposal_id=7"');
-      assert.equal(params.get('order_by'), '"desc"');
-      const blocks = closeHeight ? [{ block: { header: { height: String(closeHeight), time: end + 'Z' } } }] : [];
-      return Promise.resolve(Response.json({ result: { blocks } }));
-    },
-  });
-  return { proposals: new CallistoProposalService(fetcher, 'poa', rpc, comet), requests };
+  return { proposals: new CallistoProposalService(fetcher, 'poa', rpc), requests };
 }
 
 for (const [poolHeight, expected] of [[41, '400'], [42, '500'], [43, '400']] as const) {
@@ -53,18 +41,21 @@ for (const [poolHeight, expected] of [[41, '400'], [42, '500'], [43, '400']] as 
   });
 }
 
-for (const [name, closeHeight, pool, expected, requested] of [
-  ['closing block', 42, 42, '400', ['41']],
-  ['indexed pre-close pool', 42, 41, '500', []],
-  ['last vote before close', 45, 41, '400', ['42']],
-  ['legacy replay at the tip', 30, 42, '400', ['29']],
-  ['unknown closing block', undefined, 42, undefined, []],
-] as const) {
-  void test(`closed proposal: ${name}`, async () => {
-    const { proposals, requests } = service('PROPOSAL_STATUS_PASSED', pool, closeHeight);
+for (const pool of [41, 42, null]) {
+  void test(`indexed close at 42 with pool at ${pool ?? 'unknown height'}`, async () => {
+    const { proposals, requests } = service('PROPOSAL_STATUS_PASSED', pool, '42');
     const detail = await proposals.getProposalById(7);
     assert.equal(detail?.tally?.yes, '300');
-    assert.equal(detail?.tally?.bondedTokens?.amount, expected);
-    assert.deepEqual(requests, requested);
+    assert.equal(detail?.tally?.bondedTokens?.amount, pool === 41 ? '500' : '400');
+    assert.deepEqual(requests, pool === 41 ? [] : ['41']);
+  });
+}
+
+for (const [status, height] of [['REJECTED', '45'], ['FAILED', '30']] as const) {
+  void test(`${status} proposal closed at ${height} hides a tally at 42`, async () => {
+    const { proposals, requests } = service(`PROPOSAL_STATUS_${status}`, 42, height);
+    const detail = await proposals.getProposalById(7);
+    assert.equal(detail?.tally, null);
+    assert.deepEqual(requests, []);
   });
 }

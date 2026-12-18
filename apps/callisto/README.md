@@ -149,16 +149,19 @@ Postgres uses an anonymous Docker volume; `docker compose down -v` wipes it. The
 
 ## Migrations
 
-Schema deltas are implemented as Go packages in `cmd/migrate/v<N>/` and applied through the binary. Run them after restoring a backup or upgrading the indexer image to a version that introduces new columns/tables — the indexer will fail with `column ... does not exist` otherwise.
+After restoring a backup or upgrading Callisto, run each missing migration in order before starting the indexer or applying Hasura metadata. Each command applies only the version you specify.
+
+Run v7 again if you applied the earlier version on devnet. It sets `proposal.height` and the final tally to the block that closed voting. For open proposals, `height` is the latest status update. The migration reads governance data over gRPC and uses indexed block times. The node must serve any missing blocks. Callisto retries missing staking snapshots at the block before voting closed.
 
 ```bash
 # from repo root
 pnpm migrate:callisto            # list available versions
-pnpm migrate:callisto v6         # apply migration v6
+pnpm migrate:callisto v7         # apply migration v7
 
 # or from this directory
-make migrate VERSION=v6
-./build/callisto migrate v6
+make migrate VERSION=v7
+# or use the binary directly
+./build/callisto migrate v7
 ```
 
 Each migration's DDL is idempotent (`IF NOT EXISTS` / `IF EXISTS`), so re-running is safe.
@@ -170,7 +173,7 @@ Each migration's DDL is idempotent (`IF NOT EXISTS` / `IF EXISTS`), so re-runnin
 | `callisto init` | Generate default config at `~/.callisto/config.yaml` |
 | `callisto start` | Start continuous block indexing |
 | `callisto version` | Display version information |
-| `callisto migrate <version>` | Apply a schema migration (e.g. `v6`) |
+| `callisto migrate <version>` | Apply a schema migration (e.g. `v7`) |
 
 ## Database Schema
 

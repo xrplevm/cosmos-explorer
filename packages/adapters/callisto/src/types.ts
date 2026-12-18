@@ -233,7 +233,8 @@ interface ProposalPoolRow {
   bondedTokens: Scalar | null;
 }
 
-export interface ProposalDetailsResponse extends ActiveProposalsResponse {
+export interface ProposalDetailsResponse {
+  proposal: (ActiveProposalsResponse['proposal'][number] & { height: number | string })[];
   proposalTallyResult: ProposalTallyRow[];
   stakingPool: ProposalPoolRow[];
 }

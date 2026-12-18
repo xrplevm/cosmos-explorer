@@ -21,6 +21,15 @@ export interface RpcClientOptions {
   headers?: Record<string, string>;
 }
 
+export interface RpcGetPolicy {
+  /** Requests with the same URL and headers share one response and retry budget. */
+  headers: Record<string, string>;
+  /** Return an error message to reject a successful response without retrying. */
+  validateResponse: (headers: Headers) => string | undefined;
+  /** Identify permanent failures even when the HTTP status is transient. */
+  isPermanentError: (text: string) => boolean;
+}
+
 interface QueuedRequest {
   execute: () => Promise<void>;
 }
@@ -31,8 +40,6 @@ const DEFAULT_RETRY_BASE_MS = 500;
 const DEFAULT_MAX_CONCURRENT = 6;
 
 const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504]);
-// Cosmos can return a gRPC error for pruned state as HTTP 500.
-const PRUNED_STATE = /prun(?:ed|ing)|version does not exist|failed to load state at height|lowest height is/i;
 
 function permanentUpstreamError(message: string) {
   return Object.assign(upstreamError(message), { retryable: false });
@@ -64,10 +71,11 @@ export class RpcClient {
   }
 
   /** GET request with in-flight deduplication. */
-  async get<T>(path: string, height?: number): Promise<T> {
+  async get<T>(path: string, policy?: RpcGetPolicy): Promise<T> {
     const url = this.resolveUrl(path);
-    return this.dedup(`GET:${height ?? 'latest'}:${url}`, () =>
-      this.executeWithRetry(() => this.doFetch<T>(url, 'GET', undefined, height)),
+    const key = policy ? JSON.stringify([url, policy.headers]) : url;
+    return this.dedup(key, () =>
+      this.executeWithRetry(() => this.doFetch<T>(url, 'GET', undefined, policy)),
     );
   }
 
@@ -155,7 +163,7 @@ export class RpcClient {
 
   // ─── Low-level fetch ─────────────────────────────────────────────────────
 
-  private async doFetch<T>(url: string, method: 'GET' | 'POST', body?: unknown, height?: number): Promise<T> {
+  private async doFetch<T>(url: string, method: 'GET' | 'POST', body?: unknown, policy?: RpcGetPolicy): Promise<T> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => { controller.abort(); }, this.timeoutMs);
 
@@ -164,7 +172,7 @@ export class RpcClient {
         method,
         headers: {
           ...this.headers,
-          ...(height != null ? { 'x-cosmos-block-height': String(height) } : {}),
+          ...policy?.headers,
           ...(body != null ? { 'content-type': 'application/json' } : {}),
         },
         body: body != null ? JSON.stringify(body) : undefined,
@@ -182,19 +190,14 @@ export class RpcClient {
         if (response.status === 404 || response.status === 501) {
           throw createAppError(message, { code: AppErrorCode.NOT_FOUND, statusCode: 404 });
         }
-        if (height != null && (!RETRYABLE_STATUS_CODES.has(response.status) || PRUNED_STATE.test(text))) {
+        if (policy && (!RETRYABLE_STATUS_CODES.has(response.status) || policy.isPermanentError(text))) {
           throw permanentUpstreamError(message);
         }
         throw upstreamError(message);
       }
 
-      if (height != null) {
-        const served = response.headers.get('x-cosmos-block-height')
-          ?? response.headers.get('grpc-metadata-x-cosmos-block-height');
-        if (served !== String(height)) {
-          throw permanentUpstreamError(`Node did not confirm block height ${height}`);
-        }
-      }
+      const validationError = policy?.validateResponse(response.headers);
+      if (validationError !== undefined) throw permanentUpstreamError(validationError);
 
       return (await response.json()) as T;
     } catch (error) {

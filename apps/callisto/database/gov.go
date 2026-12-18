@@ -9,6 +9,7 @@ import (
 	upgradetypes "cosmossdk.io/x/upgrade/types"
 	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
 	govtypesv1 "github.com/cosmos/cosmos-sdk/x/gov/types/v1"
+	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 
 	dbtypes "github.com/xrplevm/cosmos-explorer/apps/callisto/database/types"
@@ -74,6 +75,9 @@ func (db *Db) marshalProposalMessages(messages []*codectypes.Any) (string, error
 	}
 	return fmt.Sprintf("[%s]", strings.Join(jsonMessages, ",")), nil
 }
+
+// Once voting ends, proposal.height is the closing block, even after a later repair.
+const votingClosed = `status IN ('PROPOSAL_STATUS_PASSED', 'PROPOSAL_STATUS_REJECTED', 'PROPOSAL_STATUS_FAILED')`
 
 // SaveProposals stores proposals without replacing newer state on block replay.
 func (db *Db) SaveProposals(proposals []types.Proposal) error {
@@ -142,7 +146,7 @@ ON CONFLICT (id) DO UPDATE
 		voting_end_time = excluded.voting_end_time,
 		expedited = excluded.expedited,
 		height = excluded.height
-WHERE proposal.height <= excluded.height`
+WHERE proposal.height <= excluded.height AND (proposal.` + votingClosed + `) IS NOT TRUE`
 	_, err = db.SQL.Exec(proposalsQuery, proposalsParams...)
 	if err != nil {
 		return fmt.Errorf("error while storing proposals: %s", err)
@@ -197,6 +201,27 @@ func (db *Db) GetProposal(id uint64) (types.Proposal, error) {
 	return proposal, nil
 }
 
+// ProposalClosingHeight returns zero while the proposal is open.
+func (db *Db) ProposalClosingHeight(id uint64) (int64, error) {
+	var height int64
+	err := db.SQL.Get(&height, `SELECT CASE WHEN `+votingClosed+` THEN height ELSE 0 END FROM proposal WHERE id = $1`, id)
+	return height, err
+}
+
+type PendingProposalPool struct {
+	ProposalID uint64 `db:"id"`
+	Height     int64  `db:"height"`
+}
+
+func (db *Db) PendingProposalPools() ([]PendingProposalPool, error) {
+	var rows []PendingProposalPool
+	err := db.SQL.Select(&rows, `
+SELECT p.id, p.height FROM proposal p
+LEFT JOIN proposal_staking_pool_snapshot s ON s.proposal_id = p.id
+WHERE `+votingClosed+` AND p.height > 1 AND s.height IS DISTINCT FROM p.height - 1`)
+	return rows, err
+}
+
 // GetOpenProposalsIds returns all the ids of the proposals that are in deposit or voting period at the given block time
 func (db *Db) GetOpenProposalsIds(blockTime time.Time) ([]uint64, error) {
 	var ids []uint64
@@ -219,7 +244,7 @@ func (db *Db) GetOpenProposalsIds(blockTime time.Time) ([]uint64, error) {
 
 // UpdateProposal updates a proposal stored inside the database
 func (db *Db) UpdateProposal(update types.ProposalUpdate) error {
-	return db.updateProposal(update, nil)
+	return StoreProposalUpdate(db.SQL, update, nil, update.Height)
 }
 
 // UpdateProposalWithContent is UpdateProposal that also replaces the stored messages, in one
@@ -231,17 +256,26 @@ func (db *Db) UpdateProposalWithContent(update types.ProposalUpdate, messages []
 		return err
 	}
 
-	return db.updateProposal(update, &content)
+	return StoreProposalUpdate(db.SQL, update, &content, update.Height)
 }
 
-func (db *Db) updateProposal(update types.ProposalUpdate, content *string) error {
-	query := `
+// StoreProposalUpdate also accepts a migration transaction. A backfill can observe
+// a final result at a later block than the height it must store.
+func StoreProposalUpdate(db sqlx.Execer, update types.ProposalUpdate, content *string, asOf int64) error {
+	const stmt = `
 UPDATE proposal
 SET status = $1, voting_start_time = $2, voting_end_time = $3, expedited = $4,
     content = COALESCE($5, content), height = $6
-WHERE id = $7 AND height <= $6`
-	_, err := db.SQL.Exec(query,
-		update.Status, update.VotingStartTime, update.VotingEndTime, update.Expedited, content, update.Height, update.ProposalID)
+WHERE id = $7 AND height <= $8`
+	args := []any{update.Status, update.VotingStartTime, update.VotingEndTime, update.Expedited, content, update.Height, update.ProposalID, asOf}
+	query := stmt + ` AND ((` + votingClosed + `) IS NOT TRUE OR (height = $6 AND status = $1))`
+	if tally := update.FinalTally; tally != nil {
+		// A confirmed close supersedes legacy tallies saved at the chain tip.
+		query = `WITH closed AS (` + stmt + ` RETURNING id, height)
+` + insertTally + `SELECT id, $9, $10, $11, $12, height FROM closed` + replaceTally
+		args = append(args, tally.YesCount, tally.AbstainCount, tally.NoCount, tally.NoWithVetoCount)
+	}
+	_, err := db.Exec(query, args...)
 	if err != nil {
 		return fmt.Errorf("error while updating proposal %d: %s", update.ProposalID, err)
 	}
@@ -324,14 +358,14 @@ WHERE proposal_vote.height <= excluded.height`
 
 const insertTally = `INSERT INTO proposal_tally_result(proposal_id, yes, abstain, no, no_with_veto, height) `
 
-const updateTally = `
+const replaceTally = `
 ON CONFLICT ON CONSTRAINT unique_tally_result DO UPDATE
 	SET yes = excluded.yes,
 	    abstain = excluded.abstain,
 	    no = excluded.no,
 	    no_with_veto = excluded.no_with_veto,
-	    height = excluded.height
-WHERE proposal_tally_result.height <= excluded.height`
+	    height = excluded.height`
+const updateTally = replaceTally + ` WHERE proposal_tally_result.height <= excluded.height`
 
 // SaveTallyResults stores genesis tallies without staking pool snapshots.
 func (db *Db) SaveTallyResults(tallys []types.TallyResult) error {
@@ -366,40 +400,42 @@ func (db *Db) SaveTallyResults(tallys []types.TallyResult) error {
 
 // --------------------------------------------------------------------------------------------------------------------
 
-// SaveProposalVotingData atomically stores a tally and the pool used for voting.
-// A closed vote uses the pool from before the closing block's EndBlock changes.
-func (db *Db) SaveProposalVotingData(tally types.TallyResult, pool *types.PoolSnapshot, closed bool) error {
-	if pool == nil {
-		return fmt.Errorf("missing staking pool for proposal %d", tally.ProposalID)
-	}
-	expectedHeight := tally.Height
-	if closed {
-		expectedHeight--
-	}
-	if pool.Height != expectedHeight {
-		return fmt.Errorf("proposal %d: expected staking pool height %d, got %d", tally.ProposalID, expectedHeight, pool.Height)
-	}
-
-	// A confirmed close supersedes legacy snapshots that parse gov proposal
-	// wrote at the chain tip. Live replays must not move either row backwards.
-	const stmt = `
-WITH saved_tally AS (
-	` + insertTally + `SELECT $1, $2, $3, $4, $5, $6
-	WHERE $10 OR NOT EXISTS (
-		SELECT 1 FROM proposal_staking_pool_snapshot WHERE proposal_id = $1 AND height > $6
-	)
-	` + updateTally + ` OR $10
-	RETURNING proposal_id
-)
-INSERT INTO proposal_staking_pool_snapshot (proposal_id, bonded_tokens, not_bonded_tokens, height)
-SELECT proposal_id, $7, $8, $9 FROM saved_tally
+const insertPool = `INSERT INTO proposal_staking_pool_snapshot (proposal_id, bonded_tokens, not_bonded_tokens, height) `
+const replacePool = `
 ON CONFLICT ON CONSTRAINT unique_staking_pool_snapshot DO UPDATE
 	SET bonded_tokens = excluded.bonded_tokens,
 	    not_bonded_tokens = excluded.not_bonded_tokens,
 	    height = excluded.height`
 
+func (db *Db) SaveClosingPool(id uint64, pool *types.PoolSnapshot) error {
+	_, err := db.SQL.Exec(insertPool+`SELECT id, $2, $3, $4 FROM proposal
+WHERE id = $1 AND `+votingClosed+` AND height = $4::bigint + 1`+replacePool,
+		id, pool.BondedTokens.String(), pool.NotBondedTokens.String(), pool.Height)
+	return err
+}
+
+// SaveProposalVotingData atomically stores a live tally and its pool.
+func (db *Db) SaveProposalVotingData(tally types.TallyResult, pool *types.PoolSnapshot) error {
+	if pool == nil {
+		return fmt.Errorf("missing staking pool for proposal %d", tally.ProposalID)
+	}
+	if pool.Height != tally.Height {
+		return fmt.Errorf("proposal %d: expected staking pool height %d, got %d", tally.ProposalID, tally.Height, pool.Height)
+	}
+
+	const stmt = `
+WITH saved_tally AS (
+	` + insertTally + `SELECT id, $2, $3, $4, $5, $6 FROM proposal
+	WHERE id = $1 AND (` + votingClosed + `) IS NOT TRUE AND NOT EXISTS (
+		SELECT 1 FROM proposal_staking_pool_snapshot WHERE proposal_id = $1 AND height > $6
+	) FOR UPDATE
+	` + updateTally + `
+	RETURNING proposal_id
+)
+` + insertPool + `SELECT proposal_id, $7, $8, $6 FROM saved_tally` + replacePool
+
 	_, err := db.SQL.Exec(stmt, tally.ProposalID, tally.Yes, tally.Abstain, tally.No, tally.NoWithVeto,
-		tally.Height, pool.BondedTokens.String(), pool.NotBondedTokens.String(), pool.Height, closed)
+		tally.Height, pool.BondedTokens.String(), pool.NotBondedTokens.String())
 	if err != nil {
 		return fmt.Errorf("storing voting data for proposal %d: %w", tally.ProposalID, err)
 	}

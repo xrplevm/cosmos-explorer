@@ -1,4 +1,4 @@
-import { type RpcClient, type RpcClientOptions, createRpcClient } from './rpc-client';
+import { type RpcClient, type RpcClientOptions, type RpcGetPolicy, createRpcClient } from './rpc-client';
 
 // ─── Cosmos REST response types ──────────────────────────────────────────────
 
@@ -82,6 +82,22 @@ export interface XrplEvmFastUpgradeTimerResponse {
   timer?: { proposal_id: string; upgrade_height: string } | null;
 }
 
+const HEIGHT_HEADER = 'x-cosmos-block-height';
+// Cosmos can return a gRPC error for pruned state as HTTP 500.
+const PRUNED_STATE = /prun(?:ed|ing)|version does not exist|failed to load state at height|lowest height is/i;
+
+function atHeight(height: number): RpcGetPolicy {
+  const requested = String(height);
+  return {
+    headers: { [HEIGHT_HEADER]: requested },
+    validateResponse(headers) {
+      const served = headers.get(HEIGHT_HEADER) ?? headers.get('grpc-metadata-x-cosmos-block-height');
+      return served === requested ? undefined : `Node did not confirm block height ${requested}`;
+    },
+    isPermanentError: (text) => PRUNED_STATE.test(text),
+  };
+}
+
 // ─── CosmosRpcClient ─────────────────────────────────────────────────────────
 
 export class CosmosRpcClient {
@@ -162,7 +178,10 @@ export class CosmosRpcClient {
   // ── Staking module ───────────────────────────────────────────────────────
 
   async getStakingPool(height?: number): Promise<CosmosStakingPool> {
-    return this.client.get<CosmosStakingPool>('/cosmos/staking/v1beta1/pool', height);
+    return this.client.get<CosmosStakingPool>(
+      '/cosmos/staking/v1beta1/pool',
+      height != null ? atHeight(height) : undefined,
+    );
   }
 
   async getStakingParams(): Promise<CosmosStakingParams> {

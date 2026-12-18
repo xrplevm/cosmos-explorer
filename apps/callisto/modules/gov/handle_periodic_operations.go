@@ -15,6 +15,7 @@ func (m *Module) RegisterPeriodicOperations(scheduler *gocron.Scheduler) error {
 
 	if _, err := scheduler.Every(5).Minutes().Do(func() {
 		utils.WatchMethod(m.refreshOpenProposals)
+		utils.WatchMethod(m.refreshPendingPools)
 	}); err != nil {
 		return fmt.Errorf("error while setting up gov period operations: %s", err)
 	}
