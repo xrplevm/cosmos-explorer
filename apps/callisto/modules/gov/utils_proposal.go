@@ -1,6 +1,7 @@
 package gov
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -72,33 +73,31 @@ func (m *Module) updateProposalStatus(height int64, proposal *govtypesv1.Proposa
 	return m.db.UpdateProposalWithContent(update, proposal.Messages)
 }
 
-// UpdateProposalsStakingPoolSnapshot updates
-// staking pool snapshots for active proposals
-func (m *Module) UpdateProposalsStakingPoolSnapshot() error {
-	log.Debug().Str("module", "gov").Msg("refreshing proposal staking pool snapshots")
+func (m *Module) refreshOpenProposals() error {
+	log.Debug().Str("module", "gov").Msg("refreshing open proposal voting data")
 	block, err := m.db.GetLastBlockHeightAndTimestamp()
 	if err != nil {
 		return err
 	}
 
 	ids, err := m.db.GetOpenProposalsIds(block.BlockTimestamp)
-	if err != nil {
-		log.Error().Err(err).Str("module", "gov").Msg("error while getting open proposals ids")
-	}
-
-	for _, proposalID := range ids {
-		err = m.UpdateProposalStakingPoolSnapshot(block.Height, proposalID)
-		if err != nil {
-			return fmt.Errorf("error while updating proposal %d staking pool snapshots: %s", proposalID, err)
-		}
-	}
-
-	return nil
+	return errors.Join(err, m.UpdateProposalVotingData(block.Height, ids...))
 }
 
-// UpdateProposalStakingPoolSnapshot updates the staking pool snapshot associated with the gov
-// proposal having the provided id
-func (m *Module) UpdateProposalStakingPoolSnapshot(height int64, proposalID uint64) error {
+// UpdateProposalVotingData refreshes the vote tally and total voting power at the same height.
+func (m *Module) UpdateProposalVotingData(height int64, proposalIDs ...uint64) error {
+	var updateErr error
+	for _, id := range proposalIDs {
+		tallyErr := m.updateProposalTallyResult(height, id)
+		poolErr := m.updateProposalStakingPoolSnapshot(height, id)
+		if err := errors.Join(tallyErr, poolErr); err != nil {
+			updateErr = errors.Join(updateErr, fmt.Errorf("updating proposal %d at height %d: %w", id, height, err))
+		}
+	}
+	return updateErr
+}
+
+func (m *Module) updateProposalStakingPoolSnapshot(height int64, proposalID uint64) error {
 	pool, err := m.stakingModule.GetStakingPoolSnapshot(height)
 	if err != nil {
 		return fmt.Errorf("error while getting staking pool: %s", err)
@@ -168,31 +167,7 @@ func (m *Module) handleParamChangeProposal(height int64, moduleName string) (err
 	return nil
 }
 
-// UpdateProposalsTallyResults updates the tally for active proposals
-func (m *Module) UpdateProposalsTallyResults() error {
-	log.Debug().Str("module", "gov").Msg("refreshing proposal tally results")
-	block, err := m.db.GetLastBlockHeightAndTimestamp()
-	if err != nil {
-		return err
-	}
-
-	ids, err := m.db.GetOpenProposalsIds(block.BlockTimestamp)
-	if err != nil {
-		log.Error().Err(err).Str("module", "gov").Msg("error while getting open proposals ids")
-	}
-
-	for _, proposalID := range ids {
-		err = m.UpdateProposalTallyResult(proposalID, block.Height)
-		if err != nil {
-			return fmt.Errorf("error while updating proposal %d tally result : %s", proposalID, err)
-		}
-	}
-
-	return nil
-}
-
-// UpdateProposalTallyResult updates the tally result associated with the given proposal ID
-func (m *Module) UpdateProposalTallyResult(proposalID uint64, height int64) error {
+func (m *Module) updateProposalTallyResult(height int64, proposalID uint64) error {
 	result, err := m.source.TallyResult(height, proposalID)
 	if err != nil {
 		return fmt.Errorf("error while getting tally result: %s", err)

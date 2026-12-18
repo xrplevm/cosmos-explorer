@@ -83,17 +83,7 @@ func proposalCmd(parseConfig *parsecmdtypes.Config) *cobra.Command {
 				return err
 			}
 
-			err = govModule.UpdateProposalTallyResult(proposalID, height)
-			if err != nil {
-				return err
-			}
-
-			err = govModule.UpdateProposalStakingPoolSnapshot(height, proposalID)
-			if err != nil {
-				return err
-			}
-
-			return nil
+			return govModule.UpdateProposalVotingData(height, proposalID)
 		},
 	}
 }

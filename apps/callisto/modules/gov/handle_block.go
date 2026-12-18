@@ -1,6 +1,7 @@
 package gov
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -59,15 +60,15 @@ func (m *Module) updateProposalsStatus(height int64, txEvents, endBlockEvents []
 	}
 	ids = append(ids, idsInDepositTxs...)
 
-	// update status for proposals IDs stored in ids array
+	var updateErr error
 	for _, id := range ids {
-		err := m.UpdateProposalStatus(height, id)
-		if err != nil {
-			return fmt.Errorf("error while updating proposal %d status: %s", id, err)
+		if err := m.UpdateProposalStatus(height, id); err != nil {
+			updateErr = errors.Join(updateErr, fmt.Errorf("updating proposal %d status: %w", id, err))
 		}
 	}
 
-	return nil
+	// Closed proposals no longer participate in the periodic refresh.
+	return errors.Join(updateErr, m.UpdateProposalVotingData(height, endBlockIDs...))
 }
 
 // saveFastUpgradeEvents stores what x/fastupgrade did to a proposal in this block, so the

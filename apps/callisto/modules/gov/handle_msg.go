@@ -210,6 +210,5 @@ func (m *Module) handleVoteEvent(tx *juno.Transaction, voter string, events sdk.
 		}
 	}
 
-	// update tally result for given proposal
-	return m.UpdateProposalTallyResult(proposalID, tx.Height)
+	return m.UpdateProposalVotingData(tx.Height, proposalID)
 }
