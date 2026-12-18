@@ -23,7 +23,7 @@ import type {
   ITransactionService,
   IValidatorService,
 } from "@cosmos-explorer/core";
-import { createFetcher, createCosmosRpcClient } from "@cosmos-explorer/utils";
+import { createFetcher, createCosmosRpcClient, createRpcClient } from "@cosmos-explorer/utils";
 
 export interface Services {
   blockService: IBlockService;
@@ -63,6 +63,9 @@ export const getServices = cache((): Services => {
     fetcher,
     config.network.stakingToken.denom,
     cosmosRest,
+    config.network.endpoints.cosmosRpc
+      ? createRpcClient({ baseUrl: config.network.endpoints.cosmosRpc })
+      : undefined,
   );
   const accountService = new CallistoAccountService(
     fetcher,

@@ -1,6 +1,6 @@
 import { AppErrorCode } from '@cosmos-explorer/core';
 
-import { createAppError, networkError, rateLimit, upstreamError } from './errors';
+import { createAppError, isAppError, networkError, rateLimit, upstreamError } from './errors';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -31,6 +31,12 @@ const DEFAULT_RETRY_BASE_MS = 500;
 const DEFAULT_MAX_CONCURRENT = 6;
 
 const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504]);
+// Cosmos can return a gRPC error for pruned state as HTTP 500.
+const PRUNED_STATE = /prun(?:ed|ing)|version does not exist|failed to load state at height|lowest height is/i;
+
+function permanentUpstreamError(message: string) {
+  return Object.assign(upstreamError(message), { retryable: false });
+}
 
 // ─── RpcClient ───────────────────────────────────────────────────────────────
 
@@ -60,11 +66,9 @@ export class RpcClient {
   /** GET request with in-flight deduplication. */
   async get<T>(path: string, height?: number): Promise<T> {
     const url = this.resolveUrl(path);
-    if (height != null) {
-      // A pruned block won't come back on retry. Never share a request with another height.
-      return this.dedup(`GET:${height}:${url}`, () => this.doFetch<T>(url, 'GET', undefined, height));
-    }
-    return this.dedup(`GET:${url}`, () => this.executeWithRetry(() => this.doFetch<T>(url, 'GET')));
+    return this.dedup(`GET:${height ?? 'latest'}:${url}`, () =>
+      this.executeWithRetry(() => this.doFetch<T>(url, 'GET', undefined, height)),
+    );
   }
 
   /** POST request (respects concurrency limits). */
@@ -135,9 +139,9 @@ export class RpcClient {
       } catch (error) {
         lastError = error;
         const isRetryable =
-          error instanceof Error &&
-          'statusCode' in error &&
-          RETRYABLE_STATUS_CODES.has((error as { statusCode: number }).statusCode);
+          isAppError(error) &&
+          !('retryable' in error && error.retryable === false) &&
+          RETRYABLE_STATUS_CODES.has(error.statusCode);
 
         if (!isRetryable || attempt === this.maxRetries) break;
 
@@ -178,6 +182,9 @@ export class RpcClient {
         if (response.status === 404 || response.status === 501) {
           throw createAppError(message, { code: AppErrorCode.NOT_FOUND, statusCode: 404 });
         }
+        if (height != null && (!RETRYABLE_STATUS_CODES.has(response.status) || PRUNED_STATE.test(text))) {
+          throw permanentUpstreamError(message);
+        }
         throw upstreamError(message);
       }
 
@@ -185,13 +192,13 @@ export class RpcClient {
         const served = response.headers.get('x-cosmos-block-height')
           ?? response.headers.get('grpc-metadata-x-cosmos-block-height');
         if (served !== String(height)) {
-          throw upstreamError(`Node did not confirm block height ${height}`);
+          throw permanentUpstreamError(`Node did not confirm block height ${height}`);
         }
       }
 
       return (await response.json()) as T;
     } catch (error) {
-      if (error instanceof Error && 'code' in error && 'statusCode' in error) throw error;
+      if (isAppError(error)) throw error;
       if (error instanceof Error && error.name === 'AbortError') {
         throw upstreamError(`RPC request timed out after ${this.timeoutMs}ms`);
       }

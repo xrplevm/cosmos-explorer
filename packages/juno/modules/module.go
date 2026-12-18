@@ -80,6 +80,11 @@ type BlockModule interface {
 	HandleBlock(block *tmctypes.ResultBlock, results *tmctypes.ResultBlockResults, txs []*types.Transaction, vals *tmctypes.ResultValidators) error
 }
 
+// AfterTransactionsModule handles block aggregates that depend on rows created by messages.
+type AfterTransactionsModule interface {
+	AfterTransactions(height int64, results *tmctypes.ResultBlockResults, txs []*types.Transaction) error
+}
+
 type TransactionModule interface {
 	// HandleTx handles a single transaction.
 	// For each message present inside the transaction, HandleMsg will be called as well.

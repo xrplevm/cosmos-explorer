@@ -642,13 +642,10 @@ export function mapProposals(response: ProposalsResponse): ProposalSummary[] {
 
 export function mapActiveProposals(
   response: ActiveProposalsResponse,
-  denom: string,
-  tallyByProposalId = new Map<number, { yes: string; no: string; abstain: string; noWithVeto: string }>(),
-  bondedByProposalId = new Map<number, string>(),
+  tallyByProposalId: Map<number, { yes: string; no: string; abstain: string; noWithVeto: string }>,
 ): ProposalDetail[] {
   return response.proposal.map((proposal) => {
     const tallyRow = tallyByProposalId.get(proposal.proposalId);
-    const bondedTokens = bondedByProposalId.get(proposal.proposalId);
     return {
       id: proposal.proposalId,
       title: proposal.title ?? "",
@@ -669,27 +666,20 @@ export function mapActiveProposals(
             no: tallyRow.no,
             abstain: tallyRow.abstain,
             noWithVeto: tallyRow.noWithVeto,
-            bondedTokens:
-              bondedTokens == null
-                ? null
-                : { amount: bondedTokens, denom },
+            bondedTokens: null,
           }
         : null,
     };
   });
 }
 
-export function mapProposalDetail(
-  response: ProposalDetailsResponse,
-  denom: string,
-): ProposalDetail | null {
+export function mapProposalDetail(response: ProposalDetailsResponse): ProposalDetail | null {
   const proposal = response.proposal[0];
   if (!proposal) {
     return null;
   }
 
   const tallyRow = response.proposalTallyResult[0];
-  const bondedTokens = response.stakingPool[0]?.bondedTokens;
 
   return {
     id: proposal.proposalId,
@@ -711,10 +701,7 @@ export function mapProposalDetail(
           no: String(tallyRow.no ?? "0"),
           abstain: String(tallyRow.abstain ?? "0"),
           noWithVeto: String(tallyRow.noWithVeto ?? "0"),
-          bondedTokens:
-            bondedTokens == null
-              ? null
-              : { amount: String(bondedTokens), denom },
+          bondedTokens: null,
         }
       : null,
   };

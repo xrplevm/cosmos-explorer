@@ -357,6 +357,7 @@ export const ACTIVE_PROPOSALS_DATA_QUERY = `
     }
     proposal_staking_pool_snapshot(where: { proposal_id: { _in: $proposalIds } }) {
       proposalId: proposal_id
+      height
       bondedTokens: bonded_tokens
     }
   }
@@ -386,6 +387,7 @@ export const PROPOSAL_DETAILS_QUERY = `
       noWithVeto: no_with_veto
     }
     stakingPool: proposal_staking_pool_snapshot(where: { proposal_id: { _eq: $proposalId } }) {
+      height
       bondedTokens: bonded_tokens
     }
   }

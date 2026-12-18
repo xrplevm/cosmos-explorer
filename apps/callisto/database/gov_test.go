@@ -705,96 +705,104 @@ func (suite *DbTestSuite) TestBigDipperDb_SaveTallyResults() {
 
 // -------------------------------------------------------------------------------------------------------------------
 
-func (suite *DbTestSuite) TestBigDipperDb_SaveProposalStakingPoolSnapshot() {
-	_ = suite.getBlock(9)
-	_ = suite.getBlock(10)
-	_ = suite.getBlock(11)
-	_ = suite.getProposalRow(1)
+func (suite *DbTestSuite) requireVotingData(yes string, tallyHeight, bonded, notBonded, poolHeight int64) {
+	suite.T().Helper()
+	var tally dbtypes.TallyResultRow
+	var pool dbtypes.ProposalStakingPoolSnapshotRow
+	suite.Require().NoError(suite.database.Sqlx.Get(&tally, `SELECT * FROM proposal_tally_result WHERE proposal_id = 1`))
+	suite.Require().NoError(suite.database.Sqlx.Get(&pool, `SELECT * FROM proposal_staking_pool_snapshot WHERE proposal_id = 1`))
+	suite.Require().Equal(dbtypes.NewTallyResultRow(1, yes, "2", "3", "4", tallyHeight), tally)
+	suite.Require().Equal(dbtypes.NewProposalStakingPoolSnapshotRow(1, bonded, notBonded, poolHeight), pool)
+}
 
-	// ----------------------------------------------------------------------------------------------------------------
-	// Save snapshot
+func (suite *DbTestSuite) TestSaveProposalVotingDataReplay() {
+	suite.getProposalRow(1)
+	save := func(yes string, bonded, notBonded, height int64) {
+		suite.T().Helper()
+		suite.Require().NoError(suite.database.SaveProposalVotingData(
+			types.NewTallyResult(1, yes, "2", "3", "4", height),
+			types.NewPoolSnapshot(math.NewInt(bonded), math.NewInt(notBonded), height),
+			false,
+		))
+	}
 
-	snapshot := types.NewProposalStakingPoolSnapshot(1, types.NewPoolSnapshot(
-		math.NewInt(100),
-		math.NewInt(200),
-		10,
-	))
-	err := suite.database.SaveProposalStakingPoolSnapshot(snapshot)
+	save("1", 100, 200, 10)
+	suite.requireVotingData("1", 10, 100, 200, 10)
+	save("2", 200, 500, 9)
+	suite.requireVotingData("1", 10, 100, 200, 10)
+	save("3", 500, 1000, 10)
+	suite.requireVotingData("3", 10, 500, 1000, 10)
+	save("4", 1000, 2000, 11)
+	suite.requireVotingData("4", 11, 1000, 2000, 11)
+}
+
+func (suite *DbTestSuite) TestSaveProposalVotingDataSkipsStalePairs() {
+	suite.getProposalRow(1)
+	tally := types.NewTallyResult(1, "1", "2", "3", "4", 10)
+	pool := types.NewPoolSnapshot(math.NewInt(100), math.NewInt(200), 10)
+	suite.Require().NoError(suite.database.SaveProposalVotingData(tally, pool, false))
+
+	// Legacy writes could leave either side ahead of the other.
+	_, err := suite.database.SQL.Exec(`UPDATE proposal_staking_pool_snapshot SET height = 12 WHERE proposal_id = 1`)
 	suite.Require().NoError(err)
+	tally.Yes, tally.Height = "5", 11
+	pool.BondedTokens, pool.Height = math.NewInt(500), 11
+	suite.Require().NoError(suite.database.SaveProposalVotingData(tally, pool, false))
+	suite.requireVotingData("1", 10, 100, 200, 12)
 
-	var rows []dbtypes.ProposalStakingPoolSnapshotRow
-	err = suite.database.Sqlx.Select(&rows, `SELECT * FROM proposal_staking_pool_snapshot`)
+	suite.Require().NoError(suite.database.SaveTallyResults([]types.TallyResult{
+		types.NewTallyResult(1, "6", "2", "3", "4", 14),
+	}))
+	tally.Height, pool.Height = 13, 13
+	suite.Require().NoError(suite.database.SaveProposalVotingData(tally, pool, false))
+	suite.requireVotingData("6", 14, 100, 200, 12)
+
+	tally.Height, pool.Height = 14, 14
+	suite.Require().NoError(suite.database.SaveProposalVotingData(tally, pool, false))
+	suite.requireVotingData("5", 14, 500, 200, 14)
+}
+
+func (suite *DbTestSuite) TestSaveProposalVotingDataRepairsClosedPool() {
+	suite.getProposalRow(1)
+	tally := types.NewTallyResult(1, "1", "2", "3", "4", 10)
+	pool := types.NewPoolSnapshot(math.NewInt(100), math.NewInt(200), 10)
+	suite.Require().NoError(suite.database.SaveProposalVotingData(tally, pool, false))
+	suite.Require().Error(suite.database.SaveProposalVotingData(tally, pool, true))
+
+	pool.BondedTokens, pool.Height = math.NewInt(500), 9
+	suite.Require().NoError(suite.database.SaveProposalVotingData(tally, pool, true))
+	suite.requireVotingData("1", 10, 500, 200, 9)
+
+	// Older versions of parse gov proposal saved the final vote at the chain tip.
+	tally.Height, pool.Height = 100, 100
+	suite.Require().NoError(suite.database.SaveProposalVotingData(tally, pool, false))
+	tally.Height, pool.Height = 10, 9
+	suite.Require().NoError(suite.database.SaveProposalVotingData(tally, pool, true))
+	suite.requireVotingData("1", 10, 500, 200, 9)
+}
+
+func (suite *DbTestSuite) TestSaveProposalVotingDataRollback() {
+	suite.getProposalRow(1)
+	tally := types.NewTallyResult(1, "1", "2", "3", "4", 10)
+	pool := types.NewPoolSnapshot(math.NewInt(100), math.NewInt(200), 10)
+	suite.Require().NoError(suite.database.SaveProposalVotingData(tally, pool, false))
+
+	_, err := suite.database.SQL.Exec(`ALTER TABLE proposal_staking_pool_snapshot ADD CHECK (height < 11)`)
 	suite.Require().NoError(err)
-	suite.Require().Len(rows, 1)
-	suite.Require().Equal(rows[0], dbtypes.NewProposalStakingPoolSnapshotRow(
-		1,
-		100,
-		200,
-		10,
-	))
+	tally.Yes, tally.Height, pool.Height = "5", 11, 11
+	suite.Require().Error(suite.database.SaveProposalVotingData(tally, pool, false))
+	suite.requireVotingData("1", 10, 100, 200, 10)
+}
 
-	// ----------------------------------------------------------------------------------------------------------------
-	// Update with lower height
+func (suite *DbTestSuite) TestSaveProposalVotingDataRejectsMismatchedHeights() {
+	suite.getProposalRow(1)
+	tally := types.NewTallyResult(1, "1", "2", "3", "4", 10)
+	pool := types.NewPoolSnapshot(math.NewInt(100), math.NewInt(200), 10)
+	suite.Require().NoError(suite.database.SaveProposalVotingData(tally, pool, false))
 
-	err = suite.database.SaveProposalStakingPoolSnapshot(types.NewProposalStakingPoolSnapshot(1, types.NewPoolSnapshot(
-		math.NewInt(200),
-		math.NewInt(500),
-		9,
-	)))
-	suite.Require().NoError(err)
-
-	rows = []dbtypes.ProposalStakingPoolSnapshotRow{}
-	err = suite.database.Sqlx.Select(&rows, `SELECT * FROM proposal_staking_pool_snapshot`)
-	suite.Require().NoError(err)
-	suite.Require().Len(rows, 1)
-	suite.Require().Equal(rows[0], dbtypes.NewProposalStakingPoolSnapshotRow(
-		1,
-		100,
-		200,
-		10,
-	))
-
-	// ----------------------------------------------------------------------------------------------------------------
-	// Update with same height
-
-	err = suite.database.SaveProposalStakingPoolSnapshot(types.NewProposalStakingPoolSnapshot(1, types.NewPoolSnapshot(
-		math.NewInt(500),
-		math.NewInt(1000),
-		10,
-	)))
-	suite.Require().NoError(err)
-
-	rows = []dbtypes.ProposalStakingPoolSnapshotRow{}
-	err = suite.database.Sqlx.Select(&rows, `SELECT * FROM proposal_staking_pool_snapshot`)
-	suite.Require().NoError(err)
-	suite.Require().Len(rows, 1)
-	suite.Require().Equal(rows[0], dbtypes.NewProposalStakingPoolSnapshotRow(
-		1,
-		500,
-		1000,
-		10,
-	))
-
-	// ----------------------------------------------------------------------------------------------------------------
-	// Update with higher height
-
-	err = suite.database.SaveProposalStakingPoolSnapshot(types.NewProposalStakingPoolSnapshot(1, types.NewPoolSnapshot(
-		math.NewInt(1000),
-		math.NewInt(2000),
-		11,
-	)))
-	suite.Require().NoError(err)
-
-	rows = []dbtypes.ProposalStakingPoolSnapshotRow{}
-	err = suite.database.Sqlx.Select(&rows, `SELECT * FROM proposal_staking_pool_snapshot`)
-	suite.Require().NoError(err)
-	suite.Require().Len(rows, 1)
-	suite.Require().Equal(rows[0], dbtypes.NewProposalStakingPoolSnapshotRow(
-		1,
-		1000,
-		2000,
-		11,
-	))
+	tally.Height = 11
+	suite.Require().Error(suite.database.SaveProposalVotingData(tally, pool, false))
+	suite.requireVotingData("1", 10, 100, 200, 10)
 }
 
 func (suite *DbTestSuite) TestBigDipperDb_SaveProposalValidatorsStatusesSnapshots() {

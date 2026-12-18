@@ -8,7 +8,7 @@ import {
   type GovParams,
   type ProposalFilter,
 } from '@cosmos-explorer/core';
-import { isAppError, type Fetcher, type CosmosRpcClient } from '@cosmos-explorer/utils';
+import { isAppError, type Fetcher, type CosmosRpcClient, type RpcClient } from '@cosmos-explorer/utils';
 
 import { mapProposalDetail, mapActiveProposals, mapProposals, mapProposalVotes, mapProposalEligibleVoters, toUtcTimestamp } from '../mappers';
 import { ACTIVE_PROPOSALS_QUERY, ACTIVE_PROPOSALS_DATA_QUERY, PROPOSAL_DETAILS_QUERY, PROPOSAL_DEPOSITS_QUERY, PROPOSAL_ELIGIBLE_VOTERS_QUERY, PROPOSALS_QUERY, PROPOSAL_VOTES_QUERY, PROPOSAL_VOTES_FILTERED_QUERY } from '../queries';
@@ -35,6 +35,7 @@ export class CallistoProposalService implements IProposalService {
     private readonly fetcher: Fetcher,
     private readonly stakingDenom = 'poa',
     private readonly cosmosRpc?: CosmosRpcClient,
+    private readonly cometRpc?: RpcClient,
   ) {}
 
   async getProposals(
@@ -91,15 +92,10 @@ export class CallistoProposalService implements IProposalService {
       ])
     );
 
-    const bondedByProposalId = new Map<number, string>(
-      dataResponse.proposal_staking_pool_snapshot
-        .filter((s) => s.bondedTokens != null)
-        .map((s) => [s.proposalId, String(s.bondedTokens)])
-    );
-
-    const proposals = mapActiveProposals(response, this.stakingDenom, tallyByProposalId, bondedByProposalId);
+    const pools = new Map(dataResponse.proposal_staking_pool_snapshot.map((row) => [row.proposalId, row]));
+    const proposals = mapActiveProposals(response, tallyByProposalId);
     await Promise.all(proposals.map((proposal) =>
-      this.fillMissingVotingPower(proposal, tallyByProposalId.get(proposal.id)?.height)
+      this.loadVotingPower(proposal, tallyByProposalId.get(proposal.id)?.height, pools.get(proposal.id))
     ));
     return proposals;
   }
@@ -114,19 +110,44 @@ export class CallistoProposalService implements IProposalService {
       operationName: 'ProposalDetails',
     });
 
-    const proposal = mapProposalDetail(response, this.stakingDenom);
-    if (proposal) await this.fillMissingVotingPower(proposal, response.proposalTallyResult[0]?.height);
+    const proposal = mapProposalDetail(response);
+    if (proposal) await this.loadVotingPower(proposal, response.proposalTallyResult[0]?.height, response.stakingPool[0]);
     return proposal;
   }
 
-  private async fillMissingVotingPower({ tally }: ProposalDetail, height: number | string | undefined) {
-    if (!tally || tally.bondedTokens || !this.cosmosRpc) return;
-
+  private async loadVotingPower(
+    { id, tally, status, votingEndTime }: ProposalDetail,
+    height: number | string | undefined,
+    snapshot: ProposalDetailsResponse['stakingPool'][number] | undefined,
+  ) {
     const block = Number(height);
-    if (!Number.isSafeInteger(block) || block <= 0) return;
+    if (!tally || !Number.isSafeInteger(block) || block <= 0) return;
 
     try {
-      const { pool } = await this.cosmosRpc.getStakingPool(block);
+      let poolHeight = block;
+      if (status !== 'voting') {
+        if (!this.cometRpc || !votingEndTime) return;
+        // The latest active_proposal event is the final close, even after an expedited vote was extended.
+        const query = new URLSearchParams({
+          query: `"active_proposal.proposal_id=${id}"`, order_by: '"desc"', per_page: '1',
+        });
+        const response = await this.cometRpc.get<{
+          result?: { blocks: { block: { header: { height: string; time: string } } }[] };
+        }>(`/block_search?${query.toString()}`);
+        const header = response.result?.blocks?.[0]?.block.header;
+        const closeHeight = Number(header?.height);
+        if (!header || !Number.isSafeInteger(closeHeight) || closeHeight <= 1 ||
+            !(Date.parse(header.time) >= Date.parse(votingEndTime))) return;
+        // Legacy rows may contain the last live tally or a final tally replayed at the tip.
+        poolHeight = Math.min(block, closeHeight - 1);
+      }
+
+      if (snapshot?.bondedTokens != null && Number(snapshot.height) === poolHeight) {
+        tally.bondedTokens = { amount: String(snapshot.bondedTokens), denom: this.stakingDenom };
+        return;
+      }
+      if (!this.cosmosRpc) return;
+      const { pool } = await this.cosmosRpc.getStakingPool(poolHeight);
       const amount = pool?.bonded_tokens;
       if (amount && /^\d+$/.test(amount)) {
         tally.bondedTokens = { amount, denom: this.stakingDenom };

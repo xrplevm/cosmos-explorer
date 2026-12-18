@@ -26,30 +26,23 @@ import (
 
 // UpdateProposalStatus queries the latest details of given proposal ID, updates it's status
 // in database and handles changes if the proposal has been passed.
-func (m *Module) UpdateProposalStatus(height int64, id uint64) error {
+func (m *Module) UpdateProposalStatus(height int64, id uint64) (*govtypesv1.Proposal, error) {
 	// Get the proposal
 	proposal, err := m.source.Proposal(height, id)
 	if err != nil {
 		// Check if proposal exist on the chain
 		if strings.Contains(err.Error(), codes.NotFound.String()) && strings.Contains(err.Error(), "doesn't exist") {
 			// Handle case when a proposal is deleted from the chain (did not pass deposit period)
-			return m.updateDeletedProposalStatus(height, id)
+			return nil, m.updateDeletedProposalStatus(height, id)
 		}
 
-		return fmt.Errorf("error while getting proposal: %s", err)
+		return nil, fmt.Errorf("error while getting proposal: %w", err)
 	}
 
-	err = m.updateProposalStatus(height, proposal)
-	if err != nil {
-		return fmt.Errorf("error while updating proposal status: %s", err)
+	if err := m.updateProposalStatus(height, proposal); err != nil {
+		return proposal, fmt.Errorf("error while updating proposal status: %w", err)
 	}
-
-	err = m.handlePassedProposal(proposal, height)
-	if err != nil {
-		return fmt.Errorf("error while handling passed proposals: %s", err)
-	}
-
-	return nil
+	return proposal, m.handlePassedProposal(proposal, height)
 }
 
 // updateProposalStatus updates given proposal status, and its messages: the chain can
@@ -81,31 +74,56 @@ func (m *Module) refreshOpenProposals() error {
 	}
 
 	ids, err := m.db.GetOpenProposalsIds(block.BlockTimestamp)
-	return errors.Join(err, m.UpdateProposalVotingData(block.Height, ids...))
+	if err != nil {
+		return err
+	}
+	live := make(map[uint64]struct{}, len(ids))
+	var refreshErr error
+	for _, id := range ids {
+		// The block row can be visible before its closing events are processed.
+		proposal, err := m.source.Proposal(block.Height, id)
+		if err != nil {
+			refreshErr = errors.Join(refreshErr, fmt.Errorf("checking proposal %d: %w", id, err))
+		} else if proposal.Status == govtypesv1.StatusVotingPeriod {
+			live[id] = struct{}{}
+		}
+	}
+	return errors.Join(refreshErr, m.updateVotingData(block.Height, live, false))
 }
 
-// UpdateProposalVotingData refreshes the vote tally and total voting power at the same height.
-func (m *Module) UpdateProposalVotingData(height int64, proposalIDs ...uint64) error {
+// RefreshProposalVotingData refreshes a single proposal at its live or closing height.
+func (m *Module) RefreshProposalVotingData(height int64, id uint64, closed bool) error {
+	return m.updateVotingData(height, map[uint64]struct{}{id: {}}, closed)
+}
+
+func (m *Module) updateVotingData(height int64, ids map[uint64]struct{}, closed bool) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	// In XRPL EVM, gov counts votes before staking applies validator changes at EndBlock.
+	poolHeight := height
+	if closed {
+		poolHeight--
+	}
+	if poolHeight <= 0 {
+		return fmt.Errorf("no staking history before block %d", height)
+	}
+	pool, err := m.stakingModule.GetStakingPoolSnapshot(poolHeight)
+	if err != nil {
+		return fmt.Errorf("getting staking pool at height %d: %w", poolHeight, err)
+	}
 	var updateErr error
-	for _, id := range proposalIDs {
-		tallyErr := m.updateProposalTallyResult(height, id)
-		poolErr := m.updateProposalStakingPoolSnapshot(height, id)
-		if err := errors.Join(tallyErr, poolErr); err != nil {
+	for id := range ids {
+		result, err := m.source.TallyResult(height, id)
+		if err == nil {
+			tally := types.NewTallyResult(id, result.YesCount, result.AbstainCount, result.NoCount, result.NoWithVetoCount, height)
+			err = m.db.SaveProposalVotingData(tally, pool, closed)
+		}
+		if err != nil {
 			updateErr = errors.Join(updateErr, fmt.Errorf("updating proposal %d at height %d: %w", id, height, err))
 		}
 	}
 	return updateErr
-}
-
-func (m *Module) updateProposalStakingPoolSnapshot(height int64, proposalID uint64) error {
-	pool, err := m.stakingModule.GetStakingPoolSnapshot(height)
-	if err != nil {
-		return fmt.Errorf("error while getting staking pool: %s", err)
-	}
-
-	return m.db.SaveProposalStakingPoolSnapshot(
-		types.NewProposalStakingPoolSnapshot(proposalID, pool),
-	)
 }
 
 // updateDeletedProposalStatus updates the proposal having the given id by setting its status
@@ -165,24 +183,6 @@ func (m *Module) handleParamChangeProposal(height int64, moduleName string) (err
 	}
 
 	return nil
-}
-
-func (m *Module) updateProposalTallyResult(height int64, proposalID uint64) error {
-	result, err := m.source.TallyResult(height, proposalID)
-	if err != nil {
-		return fmt.Errorf("error while getting tally result: %s", err)
-	}
-
-	return m.db.SaveTallyResults([]types.TallyResult{
-		types.NewTallyResult(
-			proposalID,
-			result.YesCount,
-			result.AbstainCount,
-			result.NoCount,
-			result.NoWithVetoCount,
-			height,
-		),
-	})
 }
 
 func (m *Module) handlePassedProposal(proposal *govtypesv1.Proposal, height int64) error {

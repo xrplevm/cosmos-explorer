@@ -210,5 +210,5 @@ func (m *Module) handleVoteEvent(tx *juno.Transaction, voter string, events sdk.
 		}
 	}
 
-	return m.UpdateProposalVotingData(tx.Height, proposalID)
+	return nil
 }

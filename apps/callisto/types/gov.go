@@ -222,22 +222,6 @@ func NewTallyResult(
 
 // -------------------------------------------------------------------------------------------------------------------
 
-// ProposalStakingPoolSnapshot contains the data about a single staking pool snapshot to be associated with a proposal
-type ProposalStakingPoolSnapshot struct {
-	ProposalID uint64
-	Pool       *PoolSnapshot
-}
-
-// NewProposalStakingPoolSnapshot returns a new ProposalStakingPoolSnapshot instance
-func NewProposalStakingPoolSnapshot(proposalID uint64, pool *PoolSnapshot) ProposalStakingPoolSnapshot {
-	return ProposalStakingPoolSnapshot{
-		ProposalID: proposalID,
-		Pool:       pool,
-	}
-}
-
-// -------------------------------------------------------------------------------------------------------------------
-
 // ProposalValidatorStatusSnapshot represents a single snapshot of the status of a validator associated
 // with a single proposal
 type ProposalValidatorStatusSnapshot struct {

@@ -223,8 +223,17 @@ func (w Worker) ExportBlock(
 		}
 	}
 
-	// Export the transactions
-	return w.ExportTxs(txs)
+	if err := w.ExportTxs(txs); err != nil {
+		return err
+	}
+	for _, module := range w.modules {
+		if handler, ok := module.(modules.AfterTransactionsModule); ok {
+			if err := handler.AfterTransactions(b.Block.Height, r, txs); err != nil {
+				w.logger.BlockError(module, b, err)
+			}
+		}
+	}
+	return nil
 }
 
 // ExportCommit accepts a block commitment and a corresponding set of

@@ -322,13 +322,24 @@ WHERE proposal_vote.height <= excluded.height`
 	return nil
 }
 
-// SaveTallyResults allows to save for the given height the given total amount of coins
+const insertTally = `INSERT INTO proposal_tally_result(proposal_id, yes, abstain, no, no_with_veto, height) `
+
+const updateTally = `
+ON CONFLICT ON CONSTRAINT unique_tally_result DO UPDATE
+	SET yes = excluded.yes,
+	    abstain = excluded.abstain,
+	    no = excluded.no,
+	    no_with_veto = excluded.no_with_veto,
+	    height = excluded.height
+WHERE proposal_tally_result.height <= excluded.height`
+
+// SaveTallyResults stores genesis tallies without staking pool snapshots.
 func (db *Db) SaveTallyResults(tallys []types.TallyResult) error {
 	if len(tallys) == 0 {
 		return nil
 	}
 
-	query := `INSERT INTO proposal_tally_result(proposal_id, yes, abstain, no, no_with_veto, height) VALUES`
+	query := insertTally + `VALUES`
 
 	var param []interface{}
 	for i, tally := range tallys {
@@ -344,14 +355,7 @@ func (db *Db) SaveTallyResults(tallys []types.TallyResult) error {
 	}
 
 	query = query[:len(query)-1] // Remove trailing ","
-	query += `
-ON CONFLICT ON CONSTRAINT unique_tally_result DO UPDATE
-	SET yes = excluded.yes,
-	    abstain = excluded.abstain,
-	    no = excluded.no,
-	    no_with_veto = excluded.no_with_veto,
-	    height = excluded.height
-WHERE proposal_tally_result.height <= excluded.height`
+	query += updateTally
 	_, err := db.SQL.Exec(query, param...)
 	if err != nil {
 		return fmt.Errorf("error while storing tally result: %s", err)
@@ -362,26 +366,43 @@ WHERE proposal_tally_result.height <= excluded.height`
 
 // --------------------------------------------------------------------------------------------------------------------
 
-// SaveProposalStakingPoolSnapshot allows to save the given snapshot of the staking pool
-func (db *Db) SaveProposalStakingPoolSnapshot(snapshot types.ProposalStakingPoolSnapshot) error {
-	stmt := `
-INSERT INTO proposal_staking_pool_snapshot (proposal_id, bonded_tokens, not_bonded_tokens, height)
-VALUES ($1, $2, $3, $4)
-ON CONFLICT ON CONSTRAINT unique_staking_pool_snapshot DO UPDATE 
-	SET bonded_tokens = excluded.bonded_tokens,
-	not_bonded_tokens = excluded.not_bonded_tokens, 
-	height = excluded.height
-WHERE proposal_staking_pool_snapshot.height <= excluded.height`
-
-	_, err := db.SQL.Exec(stmt,
-		snapshot.ProposalID, snapshot.Pool.BondedTokens.String(),
-		snapshot.Pool.NotBondedTokens.String(), snapshot.Pool.Height)
-
-	if err != nil {
-		return fmt.Errorf("error while storing proposal staking pool snapshot for proposal %d: %s",
-			snapshot.ProposalID, err)
+// SaveProposalVotingData atomically stores a tally and the pool used for voting.
+// A closed vote uses the pool from before the closing block's EndBlock changes.
+func (db *Db) SaveProposalVotingData(tally types.TallyResult, pool *types.PoolSnapshot, closed bool) error {
+	if pool == nil {
+		return fmt.Errorf("missing staking pool for proposal %d", tally.ProposalID)
+	}
+	expectedHeight := tally.Height
+	if closed {
+		expectedHeight--
+	}
+	if pool.Height != expectedHeight {
+		return fmt.Errorf("proposal %d: expected staking pool height %d, got %d", tally.ProposalID, expectedHeight, pool.Height)
 	}
 
+	// A confirmed close supersedes legacy snapshots that parse gov proposal
+	// wrote at the chain tip. Live replays must not move either row backwards.
+	const stmt = `
+WITH saved_tally AS (
+	` + insertTally + `SELECT $1, $2, $3, $4, $5, $6
+	WHERE $10 OR NOT EXISTS (
+		SELECT 1 FROM proposal_staking_pool_snapshot WHERE proposal_id = $1 AND height > $6
+	)
+	` + updateTally + ` OR $10
+	RETURNING proposal_id
+)
+INSERT INTO proposal_staking_pool_snapshot (proposal_id, bonded_tokens, not_bonded_tokens, height)
+SELECT proposal_id, $7, $8, $9 FROM saved_tally
+ON CONFLICT ON CONSTRAINT unique_staking_pool_snapshot DO UPDATE
+	SET bonded_tokens = excluded.bonded_tokens,
+	    not_bonded_tokens = excluded.not_bonded_tokens,
+	    height = excluded.height`
+
+	_, err := db.SQL.Exec(stmt, tally.ProposalID, tally.Yes, tally.Abstain, tally.No, tally.NoWithVeto,
+		tally.Height, pool.BondedTokens.String(), pool.NotBondedTokens.String(), pool.Height, closed)
+	if err != nil {
+		return fmt.Errorf("storing voting data for proposal %d: %w", tally.ProposalID, err)
+	}
 	return nil
 }
 
