@@ -1,6 +1,7 @@
 package gov
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -201,15 +202,20 @@ func (m *Module) handleVoteEvent(tx *juno.Transaction, voter string, events sdk.
 		return fmt.Errorf("error while getting vote option: %s", err)
 	}
 
+	// Refresh turnout before showing the vote. Voting can close before the next periodic snapshot.
+	refreshErr := errors.Join(
+		m.UpdateProposalStakingPoolSnapshot(tx.Height, proposalID),
+		m.UpdateProposalTallyResult(proposalID, tx.Height),
+	)
+
 	for _, weightVoteOption := range weightVoteOptions {
 		vote := types.NewVote(proposalID, voter, weightVoteOption.Option, weightVoteOption.Weight, txTimestamp, tx.Height)
 		err = m.db.SaveVote(vote)
 
 		if err != nil {
-			return fmt.Errorf("error while saving vote: %s", err)
+			return errors.Join(refreshErr, fmt.Errorf("error while saving vote: %w", err))
 		}
 	}
 
-	// update tally result for given proposal
-	return m.UpdateProposalTallyResult(proposalID, tx.Height)
+	return refreshErr
 }
